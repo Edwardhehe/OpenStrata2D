@@ -1,0 +1,4 @@
+# 交叉框选进行中（右→左），用于截图
+pixel 0.02
+tool Select
+boxhold 34,-2 22,-14

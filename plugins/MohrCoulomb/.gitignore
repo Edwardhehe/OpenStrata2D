@@ -1,0 +1,3 @@
+build/windows/*.o
+build/windows/*.exe
+build/windows/*.obj

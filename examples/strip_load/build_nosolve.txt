@@ -1,0 +1,30 @@
+# 布西奈斯克/Flamant：弹性半空间表面条形均布荷载（对称半模型）
+# p=100 kPa，B=2b=2 m，E=30 MPa，ν=0.3，域 30×30 m；不计自重
+# 边界：底固定 + 左右 ux=0（bbox-supports）；荷载作用在地表 0≤x≤1
+pixel 0.04
+log 半模型域 + 荷载半宽顶点
+tool Polyline
+text 0,0
+text 0,-30
+text 30,-30
+text 30,0
+text 1,0
+text 0,0
+enter
+tool Select
+box -1,-31 31,1
+faces
+expect-regions 1
+addmat soil elastic E=30e6 nu=0.3 rho=1800
+material 10,-10 soil
+bbox-supports
+window mesh
+faceat 10,-10
+meshface 0.35 quad soil
+addcase 条形荷载
+addload edge_pressure at=0.5,0 q1=100e3 case=2 name=strip_p100
+lc 0.35
+mesh
+analysis static
+save
+log 布西奈斯克条形荷载模型就绪（p=100 kPa, B=2 m）

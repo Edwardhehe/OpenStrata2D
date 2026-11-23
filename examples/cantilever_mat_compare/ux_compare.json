@@ -1,0 +1,34 @@
+﻿[
+    {
+        "mat":  "elastic",
+        "stage":  "2  开挖5m",
+        "ux_mm":  0.687,
+        "Mmax_kNm_m":  10.313,
+        "converged":  true,
+        "video_MB":  1.25
+    },
+    {
+        "mat":  "mc",
+        "stage":  "2  开挖5m",
+        "ux_mm":  12.379,
+        "Mmax_kNm_m":  63.152,
+        "converged":  true,
+        "video_MB":  1.5
+    },
+    {
+        "mat":  "dp",
+        "stage":  "2  开挖5m",
+        "ux_mm":  9.782,
+        "Mmax_kNm_m":  20.59,
+        "converged":  true,
+        "video_MB":  1.5
+    },
+    {
+        "mat":  "hs",
+        "stage":  "2  开挖5m",
+        "ux_mm":  -17.514,
+        "Mmax_kNm_m":  28.984,
+        "converged":  true,
+        "video_MB":  1.75
+    }
+]

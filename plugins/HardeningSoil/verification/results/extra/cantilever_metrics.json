@@ -1,0 +1,6 @@
+{
+  "case": "cantilever_mat_compare_hs",
+  "verdict": "SKIP",
+  "path": "D:\\102 振动分析\\09 opensees分析\\Geo2D\\examples\\cantilever_mat_compare\\hs\\build.txt",
+  "reason": "examples/cantilever_mat_compare/hs only has Geo2D GUI build.txt (staged excavate); no headless OpenSees Tcl/solver script in folder — cannot batch-run displacement benchmark."
+}

@@ -1,0 +1,114 @@
+# 施工阶段端到端：半宽对称基坑（x 0~20，y −16~0），地连墙 x=5（0~−10），分 3 层开挖至 −6 m
+# 画线 → 打断 → 生成面 → MC 材料 + K0 → 网格组（exc1/exc2/exc3）→ 地连墙/内支撑/锚杆模板析取（支撑、锚杆后画，不分割面）
+# → 包围盒约束 + 地表超载 → 施工阶段（K0 初始应力、激活/钝化、预加力、坑内降水：分区水位 + 测压线）→ 存盘重开校核 → 求解
+pixel 0.02
+log 画外框、开挖分层线、地层线、地连墙
+tool Rect
+text 0,-16
+text 20,0
+tool Line
+text 0,-2
+text 5,-2
+text 0,-4
+text 5,-4
+text 0,-6
+text 20,-6
+text 5,0
+text 5,-10
+tool Select
+box -1,-17 21,1
+bri
+tool Select
+box -1,-17 21,1
+faces
+expect-regions 5
+addmat fill mc E=10e6 nu=0.3 rho=1800 c=30e3 phi=30 psi=0
+addmat base mc E=30e6 nu=0.3 rho=2000 c=60e3 phi=35 psi=0
+material 2,-1 fill
+material 2,-3 fill
+material 2,-5 fill
+material 12,-3 fill
+material 10,-12 base
+k0 fill auto
+k0 base 0.45
+bbox-supports
+window mesh
+log 网格组：开挖分层 exc1/exc2/exc3
+faceat 2,-1
+meshface 0.5 quad exc1
+faceat 2,-3
+meshface 0.5 quad exc2
+faceat 2,-5
+meshface 0.5 quad exc3
+faceat 12,-3
+meshface 0.5 quad retained
+faceat 10,-12
+meshface 1.0 quad base
+window struct
+log 地连墙（模板 wall）
+tool Select
+click 5,-1
+ctrlclick 5,-3
+ctrlclick 5,-5
+ctrlclick 5,-8
+struct wall
+expect-structs 1
+log 内支撑 y=-1（模板 strut）、y=-3（新建模板“钢支撑仅受压”，truss_c）；坑内线不分割面，端点在剖分时并入几何成为网格节点
+tpl 钢支撑仅受压 from=strut element=truss_c
+tool Line
+text 0,-1
+text 5,-1
+text 0,-3
+text 5,-3
+tool Select
+click 2.5,-1
+struct strut
+tool Select
+click 2.5,-3
+struct 钢支撑仅受压
+expect-structs 3
+log 锚杆（模板 anchor：自由段 5 m + 锚固段嵌入）
+tool Line
+text 5,-1.5
+text 17,-7.5
+tool Select
+click 11,-4.5
+struct anchor
+expect-structs 4
+addgravity
+addcase 超载
+addload edge_pressure at=12,0 q1=20e3 case=2 name=surcharge
+lc 0.8
+mesh
+log 施工阶段
+initstress k0
+addstage 初始地应力 water=-2
+expect-analysis staged
+addstage 地连墙+超载
+stageitem act struct 1
+stageitem act case 2
+addstage 开挖至-2m
+stageitem deact group exc1
+addstage 支撑1(预加30kN)
+stageitem act struct 2 p=-30
+addstage 开挖至-4m
+stageitem deact group exc2
+addstage 支撑2+锚杆
+stageitem act struct 3 p=0
+stageitem act struct 4 p=40
+addstage 开挖至-6m
+stageitem deact group exc3
+addstage 坑内降水至-8m（坑外-2不变）
+stagewater exc1 -8
+stagewater exc2 -8
+stagewater exc3 -8
+log 坑底以下土层（墙两侧同一区域）用测压线：坑内 -8 → 墙处 -6 → 坑外 -2
+stagewater base none line=0,-8;5,-6;10,-2;20,-2
+expect-stages 8
+window stage
+save
+stage-verify
+verify-reopen
+solve
+expect-log 全部 8 个阶段完成
+expect-log [result]

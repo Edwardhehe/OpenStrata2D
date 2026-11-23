@@ -1,0 +1,23 @@
+# 矩形土柱自重沉降：平面应变 vs 一维固结模量理论（GUI 鼠标教程）
+# E=30 MPa, ν=0.3, ρ=1800, H=10 m → δ_theory = γ H² / (2 Eoed) ≈ 21.86 mm
+pixel 0.05
+log 矩形域 20×10 m
+tool Rect
+text 0,-10
+text 20,0
+tool Select
+box -1,-11 21,1
+faces
+expect-regions 1
+addmat soil elastic E=30e6 nu=0.3 rho=1800
+material 10,-5 soil
+bbox-supports
+window mesh
+faceat 10,-5
+meshface 1.0 quad soil
+addgravity
+lc 1.0
+mesh
+analysis static
+save
+log 矩形自重模型就绪（理论地表沉降约 21.86 mm）

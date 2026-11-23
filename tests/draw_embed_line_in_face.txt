@@ -1,0 +1,23 @@
+﻿# 线嵌入面：点面 → 点面内直线；网格 script 含 embedded_lines
+pixel 0.02
+tool Rect
+text 0,-10
+text 20,0
+tool Select
+box -1,-11 21,1
+faces
+expect-regions 1
+snap off
+tool Line
+text 10,-1
+text 10,-6
+tool-embed
+click 10,-5
+click 10,-3
+expect-embed 1
+undo
+expect-embed 0
+redo
+expect-embed 1
+save
+verify-reopen

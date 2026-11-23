@@ -1,0 +1,5 @@
+﻿pixel 0.02
+tool Break
+click 5,-20
+verify-reopen
+

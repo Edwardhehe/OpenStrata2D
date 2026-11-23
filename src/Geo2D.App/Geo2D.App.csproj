@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\Geo2D.ico</ApplicationIcon>
+    <AssemblyName>OpenStrata2D</AssemblyName>
+    <RootNamespace>Geo2D.App</RootNamespace>
+    <Version>0.3.0</Version>
+    <AssemblyTitle>OpenStrata2D</AssemblyTitle>
+    <Product>OpenStrata2D</Product>
+    <Company>Edward / 李豪</Company>
+    <Authors>Edward / 李豪</Authors>
+    <Copyright>Copyright © Edward / 李豪</Copyright>
+    <Description>OpenStrata2D — open-oriented geotechnical 2D analysis</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Geo2D.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Geo2D.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+    <PackageReference Include="HelixToolkit.Wpf" Version="3.1.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <PackageReference Include="netDxf" Version="2023.11.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Scripts\mesh_only_template.py" />
+    <!-- HardeningSoil Windows DLL（求解按材料名加载；源码在 plugins/HardeningSoil） -->
+    <Content Include="..\..\plugins\HardeningSoil\build\windows\HardeningSoil.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\plugins\HardeningSoil\build\windows\HardeningSoil.dll')" Link="plugins\HardeningSoil\build\windows\HardeningSoil.dll" />
+    <!-- MohrCoulomb Windows DLL（真 MC nDMaterial；求解按材料名加载） -->
+    <Content Include="..\..\plugins\MohrCoulomb\build\windows\MohrCoulomb.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\plugins\MohrCoulomb\build\windows\MohrCoulomb.dll')" Link="plugins\MohrCoulomb\build\windows\MohrCoulomb.dll" />
+    <!-- 用户说明书 CHM（中/英）：帮助入口；PDF 仍作备份拷贝 -->
+    <Content Include="..\..\docs\OpenStrata2D用户说明书.chm" CopyToOutputDirectory="PreserveNewest" Link="docs\OpenStrata2D用户说明书.chm" />
+    <Content Include="..\..\docs\OpenStrata2D_User_Manual.chm" CopyToOutputDirectory="PreserveNewest" Link="docs\OpenStrata2D_User_Manual.chm" />
+    <Content Include="..\..\docs\OpenStrata2D用户说明书.pdf" CopyToOutputDirectory="PreserveNewest" Link="docs\OpenStrata2D用户说明书.pdf" />
+    <Content Include="..\..\docs\OpenStrata2D_User_Manual.pdf" CopyToOutputDirectory="PreserveNewest" Link="docs\OpenStrata2D_User_Manual.pdf" />
+  </ItemGroup>
+
+    <!-- UI 实机审计 / 演示脚本：仅 Debug 编入；UiClick 供测试与调试共用，Release 亦保留 -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Services\**\Ui*.cs" />
+    <Compile Include="Services\**\UiClick.cs" />
+  </ItemGroup>
+</Project>

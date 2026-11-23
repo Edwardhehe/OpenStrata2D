@@ -1,0 +1,123 @@
+{
+  "date": "2026-10-21",
+  "tz": "Asia/Shanghai",
+  "backend": "opensees-exe-seepage-tcl",
+  "repo": ".",
+  "n_pass": 15,
+  "n_fail": 0,
+  "n_skip": 0,
+  "cases": [
+    {
+      "id": "C1",
+      "name": "一维水平定水头差",
+      "metric": "max|h-h_analytic| (m)",
+      "theory": 0.0,
+      "computed": 3.6838361687330234e-05,
+      "rel_err": 3.6838361687330234e-05,
+      "tol": 0.005,
+      "pass": true
+    },
+    {
+      "id": "C1",
+      "name": "一维水平定水头差",
+      "metric": "i = Δh/L",
+      "theory": 0.375,
+      "computed": 0.3750055587938554,
+      "rel_err": 1.4823450281031825e-05,
+      "tol": 0.01,
+      "pass": true
+    },
+    {
+      "id": "C1",
+      "name": "一维水平定水头差",
+      "metric": "v = k·i (m/s)",
+      "theory": 3.7500000000000005e-06,
+      "computed": 3.7500555879385543e-06,
+      "rel_err": 1.4823450280997381e-05,
+      "tol": 0.01,
+      "pass": true
+    },
+    {
+      "id": "C2",
+      "name": "分层串联（kA≠kB）",
+      "metric": "界面水头 h_i (m)",
+      "theory": 8.4,
+      "computed": 8.39999039905142,
+      "rel_err": 1.1429700690663528e-06,
+      "tol": 0.02,
+      "pass": true
+    },
+    {
+      "id": "C2",
+      "name": "分层串联（kA≠kB）",
+      "metric": "v≈q=ΔH/Σ(L/k) (m/s)",
+      "theory": 4.000000000000001e-06,
+      "computed": 4.000083310985896e-06,
+      "rel_err": 2.0827746473889028e-05,
+      "tol": 0.05,
+      "pass": true
+    },
+    {
+      "id": "C2",
+      "name": "分层串联（kA≠kB）",
+      "metric": "i_max≈q/kB",
+      "theory": 0.8,
+      "computed": 0.8000017514431984,
+      "rel_err": 2.189303997951475e-06,
+      "tol": 0.08,
+      "pass": true
+    },
+    {
+      "id": "C3",
+      "name": "堤坝/板桩绕流",
+      "metric": "水头区间 [Hd,Hu]",
+      "theory": "[-5.0,0.0]",
+      "computed": "[-5.0000,0.0000]",
+      "rel_err": 0.0,
+      "tol": 0.0,
+      "pass": true
+    },
+    {
+      "id": "C3",
+      "name": "堤坝/板桩绕流",
+      "metric": "墙下中线水头介于两侧",
+      "theory": "(-5.0,0.0)",
+      "computed": -2.447993959712433,
+      "rel_err": null,
+      "tol": null,
+      "pass": true
+    },
+    {
+      "id": "C4",
+      "name": "无水位线/无水头边界",
+      "metric": "converged=false + 中文提示",
+      "theory": "友好报错（有效水头边界不足）",
+      "computed": "稳态渗流未求解：自由边界上有效水头边界不足（请为区域设置水位或测压线）",
+      "rel_err": null,
+      "tol": null,
+      "pass": true
+    }
+  ],
+  "figures": {
+    "case1": "figures/case1_1d_head.png",
+    "case2": "figures/case2_layered_head.png",
+    "case3": "figures/case3_dam_head.png"
+  },
+  "checks": [
+    "[PASS] C1 rc=0 + converged  rc=0 稳态渗流：h∈[4, 10] m，最大孔压 176.580 kPa，最大水力梯度 0.375（opensees）",
+    "[PASS] C1 backend opensees  opensees",
+    "[PASS] C1 水头线性 max|h-ha|<5e-3  3.684e-05",
+    "[PASS] C1 水力梯度 i=Δh/L (<1%)  i=0.3750055587938554 vs 0.375 rel=1.48e-05",
+    "[PASS] C1 Darcy v=k·i (<1%)  v=3.7500555879385543e-06 vs 3.7500000000000005e-06 rel=1.48e-05",
+    "[PASS] C2 rc=0 + converged  rc=0",
+    "[PASS] C2 界面水头 (<2%)  h_i=8.4000 vs 8.4000 rel=1.14e-06",
+    "[PASS] C2 层A水头 max|dh|<5e-2  1.971e-05",
+    "[PASS] C2 层B水头 max|dh|<5e-2  1.978e-05",
+    "[PASS] C2 Darcy q≈v_max (<5%)  v=4.000083310985896e-06 vs q=4.000000000000001e-06 rel=2.08e-05",
+    "[PASS] C2 i_max≈i_B=q/kB (<8%)  i=0.8000017514431984 vs 0.8 rel=2.19e-06",
+    "[PASS] C3 OpenSees rc=0  rc=0",
+    "[PASS] C3 水头落在[Hd,Hu]  [-5.0000,0.0000]",
+    "[PASS] C3 墙下中线水头介于两侧  h_mid=-2.4480",
+    "[PASS] C4 无水位：rc=0 + 未收敛 + 友好报错  rc=0 converged=False msg=稳态渗流未求解：自由边界上有效水头边界不足（请为区域设置水位或测压线）"
+  ]
+}

@@ -1,0 +1,65 @@
+# HS 悬臂桩多层土稳态渗流（GUI 录屏）
+# 桩 1.0m@1.2m，挖深 4m，嵌固 8m；砂 k=1e-4 + 粉质黏土 k=5e-8
+# 桩=一维梁，不进入渗流连续体（桩身不透水）；坑内外显式水头 BC
+# 分析模式：独立稳态渗流（写出总水头/孔压/水力梯度/Darcy 速度供后处理流线）
+pixel 0.05
+log 绘制多层土域 + 开挖面 + 围护桩线
+tool Rect
+text 0,-20
+text 30,0
+tool Line
+text 0,-6
+text 30,-6
+text 0,-4
+text 10,-4
+text 10,0
+text 10,-12
+tool Select
+box -1,-21 31,1
+bri
+tool Select
+box -1,-21 31,1
+faces
+expect-regions 4
+addmat sand mc E=35e6 nu=0.30 rho=1900 c=1e3 phi=32 psi=2 k=1e-4
+addmat clay mc E=18e6 nu=0.30 rho=1850 c=25e3 phi=22 psi=0 k=5e-8
+material 20,-3 sand
+material 5,-5 sand
+material 5,-2 sand
+material 20,-12 clay
+material 5,-12 clay
+k0 sand auto
+k0 clay auto
+bbox-supports
+window mesh
+faceat 5,-2
+meshface 1.2 quad exc_block
+faceat 5,-5
+meshface 1.0 quad left_sand
+faceat 20,-3
+meshface 1.0 quad right_sand
+faceat 5,-12
+meshface 1.2 quad left_clay
+faceat 20,-12
+meshface 1.2 quad right_clay
+window struct
+tpl 悬臂桩-1m@1.2m from=pile type=pile element=beam d=1.0 s=1.2 e=30e9
+tool Select
+click 10,-2
+ctrlclick 10,-6
+ctrlclick 10,-10
+struct 悬臂桩-1m@1.2m 围护桩 free free
+expect-structs 1
+log 桩为一维梁，不赋透水材料（桩身不透水）
+regionwater 1 -2
+regionwater 2 -2
+regionwater 3 -2
+regionwater 4 -2
+addseepbc nodal_head box=10.2,-0.05,30.0,0.05 value=-2 head=total name=坑外水头 group=坑外
+addseepbc nodal_head box=0.0,-4.05,9.8,-3.95 value=-4 head=total name=坑内水头 group=坑内
+addgravity
+lc 1.0
+mesh
+analysis seepage
+save
+log 悬臂桩渗流模型就绪（砂+粉质黏土，坑内外水头，桩身不透水，analysis=seepage）

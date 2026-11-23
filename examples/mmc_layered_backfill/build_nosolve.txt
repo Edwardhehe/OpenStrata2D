@@ -1,0 +1,50 @@
+# MMC 多层土分层回填压缩（GUI 演示）
+pixel 0.05
+log 外框与分层线
+tool Rect
+text 0,-15
+text 20,0
+tool Line
+text 0,-10
+text 20,-10
+text 0,-5
+text 20,-5
+tool Select
+box -1,-16 21,1
+bri
+tool Select
+box -1,-16 21,1
+faces
+expect-regions 3
+addmat clay mc E=60e6 nu=0.3 rho=2000 c=500e3 phi=28 psi=0
+addmat silt mc E=40e6 nu=0.3 rho=1900 c=500e3 phi=25 psi=0
+addmat fill mc E=30e6 nu=0.3 rho=1800 c=500e3 phi=30 psi=0
+material 10,-12.5 clay
+material 10,-7.5 silt
+material 10,-2.5 fill
+bbox-supports
+window mesh
+faceat 10,-12.5
+meshface 1.0 quad clay
+faceat 10,-7.5
+meshface 1.0 quad silt
+faceat 10,-2.5
+meshface 1.0 quad fill
+addgravity
+addcase 超载
+addload edge_pressure at=10,0 q1=50e3 case=2 name=surcharge
+lc 1.0
+mesh
+initstress none
+analysis staged
+addstage 地基
+stageitem deact group fill
+addstage 分层回填
+stageitem act group fill
+addstage 顶面超载
+stageitem act case 2
+expect-stages 3
+window stage
+save
+log MMC 分层回填模型已建立
+window stage

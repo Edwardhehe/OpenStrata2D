@@ -1,0 +1,109 @@
+<Window x:Class="Geo2D.App.Views.AnalysisCaseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource AnalysisCase.Title}" Width="880" MinWidth="760" Height="640" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        ResizeMode="CanResize">
+  <Window.Resources>
+    <Style TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,4,8,4"/>
+    </Style>
+    <Style TargetType="TreeViewItem">
+      <Setter Property="IsExpanded" Value="True"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="12">
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
+      <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center"
+                Content="{DynamicResource AnalysisCase.Independent}"
+                IsChecked="{Binding IndependentLoadGroups}"/>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <TextBlock Text="{DynamicResource AnalysisCase.Sort}" Margin="0,0,6,0"/>
+        <ComboBox Width="110" Margin="0,0,16,0" VerticalAlignment="Center"
+                  ItemsSource="{Binding SortChoices}" SelectedIndex="0"
+                  DisplayMemberPath="Label"/>
+        <Button Content="{DynamicResource AnalysisCase.Confirm}" Width="76" Margin="4,0" IsDefault="True" Click="Ok_OnClick"/>
+        <Button Content="{DynamicResource Common.Cancel}" Width="76" Margin="4,0" IsCancel="True"/>
+        <Button Content="{DynamicResource AnalysisCase.Apply}" Width="76" Margin="4,0,0,0" Click="Apply_OnClick"/>
+      </StackPanel>
+    </DockPanel>
+    <TextBlock DockPanel.Dock="Bottom" Text="{Binding ErrorText}" Foreground="#FFB00020" Margin="0,4,0,0"/>
+
+    <GroupBox Header="{DynamicResource AnalysisCase.Settings}" DockPanel.Dock="Top" Margin="0,0,0,8">
+      <Grid Margin="8,6">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="88"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="120"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource AnalysisCase.Field.Title}"/>
+        <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Text="{Binding TitleText, UpdateSourceTrigger=PropertyChanged}"
+                 AutomationProperties.AutomationId="AnalysisCaseTitle"/>
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource AnalysisCase.Field.Notes}"/>
+        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Text="{Binding NotesText, UpdateSourceTrigger=PropertyChanged}"/>
+        <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Analysis.Sol.Type}"/>
+        <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,3"
+                  ItemsSource="{Binding SolutionChoices}" SelectedValuePath="Key" DisplayMemberPath="Label"
+                  SelectedValue="{Binding SolutionKey}"
+                  AutomationProperties.AutomationId="AnalysisCaseSolution"/>
+        <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource StageSet.Select}"/>
+        <ComboBox Grid.Row="3" Grid.Column="1" Margin="0,3" IsEnabled="{Binding IsStaged}"
+                  ItemsSource="{Binding StageSets}" SelectedValuePath="Id" DisplayMemberPath="Name"
+                  SelectedValue="{Binding StageSetId}"
+                  ToolTip="{DynamicResource StageSet.Select.Tip}"
+                  AutomationProperties.AutomationId="AnalysisCaseStageSet"/>
+        <StackPanel Grid.Row="0" Grid.Column="2" Grid.RowSpan="4" Margin="16,0,0,0" VerticalAlignment="Center">
+          <Button Content="{DynamicResource Stage.AnalysisCtrl}" Margin="0,4" Click="AnalysisCtrl_OnClick"
+                  HorizontalAlignment="Stretch" AutomationProperties.AutomationId="AnalysisCaseControl"/>
+          <Button Content="{DynamicResource Stage.OutputCtrl}" IsEnabled="False" Margin="0,4"
+                  ToolTip="{DynamicResource Stage.Stub.Tip}" HorizontalAlignment="Stretch"/>
+        </StackPanel>
+      </Grid>
+    </GroupBox>
+
+    <GroupBox Header="{DynamicResource AnalysisCase.Model}">
+      <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <DockPanel Grid.Column="0">
+          <TextBlock DockPanel.Dock="Top" Text="{DynamicResource AnalysisCase.All}" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+          <TreeView x:Name="AllTree" Background="#FFE7F6FF" BorderBrush="#FFB7D6EA"
+                    ItemsSource="{Binding AllRoots}" SelectedItemChanged="AllTree_OnSelected">
+            <TreeView.ItemTemplate>
+              <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                <TextBlock Text="{Binding Title}" Margin="0"/>
+              </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+          </TreeView>
+        </DockPanel>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
+          <Button Content="&lt;&lt;" Width="40" Padding="4,2" Command="{Binding DeactivateCommand}"
+                  IsEnabled="{Binding CanPickGroups}" ToolTip="{DynamicResource AnalysisCase.ToAll}"/>
+          <Button Content="&gt;&gt;" Width="40" Padding="4,2" Margin="0,8,0,0" Command="{Binding ActivateCommand}"
+                  IsEnabled="{Binding CanPickGroups}" ToolTip="{DynamicResource AnalysisCase.ToActive}"/>
+        </StackPanel>
+        <DockPanel Grid.Column="2">
+          <TextBlock DockPanel.Dock="Top" Text="{DynamicResource AnalysisCase.Active}" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+          <TreeView x:Name="ActiveTree" Background="#FFE7F8E4" BorderBrush="#FFB7D6C0"
+                    ItemsSource="{Binding ActiveRoots}" SelectedItemChanged="ActiveTree_OnSelected">
+            <TreeView.ItemTemplate>
+              <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                <TextBlock Text="{Binding Title}" Margin="0"/>
+              </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+          </TreeView>
+        </DockPanel>
+      </Grid>
+    </GroupBox>
+  </DockPanel>
+</Window>

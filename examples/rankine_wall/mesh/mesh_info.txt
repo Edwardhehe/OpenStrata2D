@@ -1,0 +1,3 @@
+source=structured
+nx=5 ny=20
+nnode=126 nelem=100

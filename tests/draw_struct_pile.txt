@@ -1,0 +1,13 @@
+﻿tool Line
+text 5,0
+text 5,-9
+enter
+tool Select
+box 4.8,0.2 5.2,-9.2
+struct pile 试桩 free fixed
+expect-structs 1
+undo
+expect-structs 0
+redo
+expect-structs 1
+save

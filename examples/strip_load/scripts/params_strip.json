@@ -1,0 +1,217 @@
+{
+  "g": 9.81,
+  "materials": [
+    {
+      "id": 1,
+      "name": "soil",
+      "type": "ElasticIsotropic",
+      "E": 30000000.0,
+      "nu": 0.3,
+      "rho": 1800.0,
+      "c": null,
+      "phi": null,
+      "psi": null,
+      "k0": null,
+      "k": null
+    }
+  ],
+  "regions": [
+    {
+      "id": 1,
+      "name": "soil",
+      "outer": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "water_line": null,
+      "mesh_lc": 0.5,
+      "element_type": "quad",
+      "mesh_group": null
+    }
+  ],
+  "boundaries": [],
+  "loads": [
+    {
+      "id": 1,
+      "name": "strip_p100",
+      "type": "edge_pressure",
+      "case_id": 1,
+      "target": "E4",
+      "group": null,
+      "gx": null,
+      "gy": null,
+      "q1": 100000.0,
+      "q2": 100000.0,
+      "direction": "normal",
+      "dx": null,
+      "dy": null,
+      "fx": null,
+      "fy": null,
+      "kh": null,
+      "kv": null,
+      "water_y": null,
+      "gamma_w": null,
+      "mz": null
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "name": "base",
+      "target": "E1",
+      "type": "fixed",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null,
+      "group": null
+    },
+    {
+      "id": 2,
+      "name": "right",
+      "target": "E2",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null,
+      "group": null
+    },
+    {
+      "id": 3,
+      "name": "left",
+      "target": "E5",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null,
+      "group": null
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "name": "static",
+      "stage": 1
+    }
+  ],
+  "combos": [],
+  "solve_target": "all",
+  "mesh": {
+    "lc": 0.5,
+    "nx": null,
+    "ny": null,
+    "element_type": "quad"
+  },
+  "points": [
+    {
+      "id": 1,
+      "x": 0.0,
+      "y": -30.0
+    },
+    {
+      "id": 2,
+      "x": 30.0,
+      "y": -30.0
+    },
+    {
+      "id": 3,
+      "x": 30.0,
+      "y": 0.0
+    },
+    {
+      "id": 4,
+      "x": 1.0,
+      "y": 0.0
+    },
+    {
+      "id": 5,
+      "x": 0.0,
+      "y": 0.0
+    }
+  ],
+  "edges": [
+    {
+      "id": 1,
+      "kind": "line",
+      "start": 1,
+      "end": 2,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 2,
+      "kind": "line",
+      "start": 2,
+      "end": 3,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 3,
+      "kind": "line",
+      "start": 3,
+      "end": 4,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 4,
+      "kind": "line",
+      "start": 4,
+      "end": 5,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 5,
+      "kind": "line",
+      "start": 5,
+      "end": 1,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    }
+  ],
+  "members": [],
+  "stages": [],
+  "init": null
+}

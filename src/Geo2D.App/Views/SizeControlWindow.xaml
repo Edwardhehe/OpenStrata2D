@@ -1,0 +1,127 @@
+<Window x:Class="Geo2D.App.Views.SizeControlWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title}" Width="440" SizeToContent="Height" MinWidth="400" MaxWidth="480" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="Manual">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolVis"/>
+    <Style TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,4,8,4"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Margin" Value="0,4"/>
+      <Setter Property="Padding" Value="4,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="10">
+    <!-- 底栏：确定 / 取消 / 适用 -->
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+      <TextBlock Text="{Binding GapHint}" Foreground="#FF205080" TextWrapping="Wrap" Margin="0,0,0,6"/>
+      <TextBlock Text="{Binding Error}" Foreground="#FFB00020" TextWrapping="Wrap" Margin="0,0,0,6"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="{DynamicResource Common.Ok}" Width="88" Margin="0,0,8,0" Padding="8,4"
+                IsDefault="True" Command="{Binding AcceptCommand}"/>
+        <Button Content="{DynamicResource Common.Cancel}" Width="88" Margin="0,0,8,0" Padding="8,4" IsCancel="True" Command="{Binding CancelCommand}"/>
+        <Button Content="{DynamicResource SizeCtrl.Apply}" Width="88" Padding="8,4" Command="{Binding ApplyCommand}"/>
+      </StackPanel>
+    </StackPanel>
+
+    <TabControl>
+      <!-- 线页签（本项） -->
+      <TabItem Header="{DynamicResource SizeCtrl.Tab.Line}">
+        <StackPanel Margin="8">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="100"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Text="{DynamicResource SizeCtrl.Target}"/>
+            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding TargetText, Mode=OneWay}" IsReadOnly="True"
+                     ToolTip="{DynamicResource SizeCtrl.Target.Tip}"/>
+            <Button Grid.Row="0" Grid.Column="2" Content="{DynamicResource SizeCtrl.Pick}" Margin="8,4,0,4"
+                    Padding="8,2" Command="{Binding PickCommand}"/>
+
+            <TextBlock Grid.Row="1" Text="{DynamicResource SizeCtrl.Method}"/>
+            <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4"
+                      ItemsSource="{Binding Methods}" DisplayMemberPath="Label"
+                      SelectedValuePath="Id" SelectedValue="{Binding Method}"/>
+
+            <!-- 分割长度 -->
+            <TextBlock Grid.Row="2" Text="{DynamicResource SizeCtrl.MeshSize}"
+                       Visibility="{Binding ShowSize, Converter={StaticResource BoolVis}}"/>
+            <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                     Text="{Binding SizeText, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding ShowSize, Converter={StaticResource BoolVis}}"
+                     ToolTip="{DynamicResource Mesh.SeedSize.Tip}"/>
+
+            <!-- 数量 / 比率 / tanh 共用段数 -->
+            <TextBlock Grid.Row="3" Text="{DynamicResource SizeCtrl.Count}"
+                       Visibility="{Binding ShowCount, Converter={StaticResource BoolVis}}"/>
+            <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
+                     Text="{Binding CountText, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding ShowCount, Converter={StaticResource BoolVis}}"
+                     ToolTip="{DynamicResource Mesh.SeedCount.Tip}"/>
+
+            <!-- 线性梯度(长度) -->
+            <TextBlock Grid.Row="4" Text="{DynamicResource SizeCtrl.StartSize}"
+                       Visibility="{Binding ShowGradLength, Converter={StaticResource BoolVis}}"/>
+            <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
+                     Text="{Binding StartSizeText, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding ShowGradLength, Converter={StaticResource BoolVis}}"/>
+            <TextBlock Grid.Row="5" Text="{DynamicResource SizeCtrl.EndSize}"
+                       Visibility="{Binding ShowGradLength, Converter={StaticResource BoolVis}}"/>
+            <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2"
+                     Text="{Binding EndSizeText, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding ShowGradLength, Converter={StaticResource BoolVis}}"/>
+
+            <!-- 线性梯度(比率) -->
+            <TextBlock Grid.Row="6" Text="{DynamicResource SizeCtrl.Ratio}"
+                       Visibility="{Binding ShowRatio, Converter={StaticResource BoolVis}}"/>
+            <TextBox Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2"
+                     Text="{Binding RatioText, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding ShowRatio, Converter={StaticResource BoolVis}}"
+                     ToolTip="{DynamicResource Mesh.Bias.Tip}"/>
+
+            <!-- 双曲正切系数（不落库） -->
+            <TextBlock Grid.Row="7" Text="{DynamicResource SizeCtrl.TanhCoef}"
+                       Visibility="{Binding ShowTanh, Converter={StaticResource BoolVis}}"/>
+            <TextBox Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2"
+                     Text="{Binding TanhCoefText, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding ShowTanh, Converter={StaticResource BoolVis}}"
+                     IsEnabled="True" ToolTip="{DynamicResource SizeCtrl.Gap.Tanh}"/>
+          </Grid>
+
+          <Grid Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="100"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{DynamicResource Common.Name}"/>
+            <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="{DynamicResource SizeCtrl.Gap.Name}"/>
+          </Grid>
+        </StackPanel>
+      </TabItem>
+
+      <!-- 点 / 自定义：后做 -->
+      <TabItem Header="{DynamicResource SizeCtrl.Tab.Point}" IsEnabled="False"
+               ToolTip="{DynamicResource SizeCtrl.Tab.Later}"/>
+      <TabItem Header="{DynamicResource SizeCtrl.Tab.Custom}" IsEnabled="False"
+               ToolTip="{DynamicResource SizeCtrl.Tab.Later}"/>
+    </TabControl>
+  </DockPanel>
+</Window>

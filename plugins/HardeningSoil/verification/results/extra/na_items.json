@@ -1,0 +1,12 @@
+[
+  {
+    "case": "seepage_QuadUP",
+    "verdict": "N/A",
+    "reason": "plugins docs: seepage/QuadUP not supported"
+  },
+  {
+    "case": "beam_pile_mixed",
+    "verdict": "N/A",
+    "reason": "plugins docs: beam/truss/pile mixed with HS nD not supported"
+  }
+]

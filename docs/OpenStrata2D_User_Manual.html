@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>OpenStrata2D User Manual</title>
+<style>
+@page { size: A4; margin: 14mm 12mm; }
+body { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; font-size: 11pt; line-height: 1.45; color: #222; }
+h1 { font-size: 20pt; border-bottom: 2px solid #1a5fb4; padding-bottom: 6px; }
+h2 { font-size: 15pt; color: #1a5fb4; margin-top: 1.4em; page-break-after: avoid; }
+h3 { font-size: 12.5pt; margin-top: 1.1em; page-break-after: avoid; }
+figure { margin: 10px auto; text-align: center; page-break-inside: avoid; }
+img { max-width: 100%; max-height: 160mm; height: auto; border: 1px solid #ccc; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+figcaption { font-size: 9pt; color: #555; margin-top: 4px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 10pt; page-break-inside: avoid; }
+th, td { border: 1px solid #bbb; padding: 4px 8px; vertical-align: top; }
+th { background: #e8f0fe; }
+code, pre { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; }
+pre { background: #f6f8fa; padding: 8px; border: 1px solid #ddd; overflow: hidden; white-space: pre-wrap; }
+blockquote { border-left: 3px solid #1a5fb4; margin: 8px 0; padding: 4px 12px; background: #f5f9ff; }
+</style></head><body>
+<h1 id="openstrata2d-user-manual">OpenStrata2D User Manual</h1>
+<table>
+<tr><th>Item</th><th>Content</th></tr>
+<tr><td>Product</td><td><strong>OpenStrata2D</strong> (2D geotechnical FE pre-/solve/post-processing)</td></tr>
+<tr><td>Audience</td><td>Geotechnical engineers, researchers, and teaching users</td></tr>
+<tr><td>Doc version</td><td>Product <strong>0.3</strong>; figures are real GUI screenshots</td></tr>
+<tr><td>Written</td><td>2026-10-21 (Asia/Shanghai); EN edition 2026-10-23 (English UI figures)</td></tr>
+<tr><td>Solver</td><td><strong>OpenSees.exe (Tcl)</strong>; zero-dependency installer — see Ch. 2</td></tr>
+</table>
+<blockquote>UI strings, menus, and dialogs follow the build you have installed. If a button label differs slightly from this manual, trust the software UI and the screenshots. Screenshots in this edition were captured with <strong>Language → English</strong> (<code>--lang en-US</code>). UI chrome in every figure is English.</blockquote>
+<hr/>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#1-product-overview-and-workflow">Product overview and workflow</a></li>
+<li><a href="#2-install-and-start">Install and start</a></li>
+<li><a href="#3-new-project-and-ui-layout">New project and UI layout</a></li>
+<li><a href="#4-geometry-modeling">Geometry modeling</a></li>
+<li><a href="#5-select-delete-move-and-copy">Select, delete, move, and copy</a></li>
+<li><a href="#6-materials-and-properties">Materials and properties</a></li>
+<li><a href="#7-meshing">Meshing</a></li>
+<li><a href="#8-boundaries-and-loads">Boundaries and loads</a></li>
+<li><a href="#9-water-table-and-seepage-bcs">Water table and seepage BCs</a></li>
+<li><a href="#10-construction-stage-sets-and-analysis-cases">Construction stage sets and analysis cases</a></li>
+<li><a href="#11-solve-opensees-tcl">Solve (OpenSees Tcl)</a></li>
+<li><a href="#12-post-processing">Post-processing</a></li>
+<li><a href="#13-faq-and-conventions">FAQ and conventions</a></li>
+</ol>
+<hr/>
+<h2 id="1-product-overview-and-workflow">1. Product overview and workflow</h2>
+<p>OpenStrata2D targets <strong>2D plane-strain</strong> geotechnical problems on Windows: visual modeling, meshing, boundaries/loads, construction stages, OpenSees Tcl solve, and contour results. Stack: C# WPF + HelixToolkit viewport; geometry by sketch or DXF; mesh via embedded Gmsh; project data in SQLite (<code>project.db</code>).</p>
+<p><strong>Recommended workflow (MIDAS GTS–style):</strong></p>
+<pre><code>New project → Geometry (draw / DXF) → Create faces → Materials / 1D·2D properties
+→ Size control → Mesh → Boundaries &amp; loads → Water / seepage BCs
+→ Stage set &amp; stages → Analysis case → Solve (OpenSees.exe Tcl) → Post-process</code></pre>
+<p><strong>Main analysis types currently supported:</strong></p>
+<ul>
+<li>Static (single / multi case)</li>
+<li>Construction stages (K0 / gravity initial stress; activate / deactivate)</li>
+<li>Slope stability <strong>SRM</strong> (strength reduction)</li>
+<li><strong>Steady seepage</strong> (total head / pore pressure; can chain with stages)</li>
+</ul>
+<p>Materials UI: <strong>Elastic</strong>, <strong>Mohr-Coulomb</strong>, <strong>HardeningSoil (HS)</strong> (if the build includes the HS plugin). Drucker-Prager has been removed: old projects still open, and solving them is rejected.</p>
+<hr/>
+<h2 id="2-install-and-start">2. Install and start</h2>
+<h3 id="21-system-and-zero-dependency-baseline">2.1 System and zero-dependency baseline</h3>
+<table>
+<tr><th>Item</th><th>Requirement</th></tr>
+<tr><td>OS</td><td>Windows 10 / 11 (x64)</td></tr>
+<tr><td>Installer</td><td><code>OpenStrata2D-Setup-&lt;version&gt;.exe</code> (Inno Setup)</td></tr>
+<tr><td>.NET</td><td><strong>Not required separately</strong>: self-contained win-x64</td></tr>
+<tr><td>Solver</td><td><strong>OpenSees.exe</strong> + Tcl package shipped in the install folder</td></tr>
+<tr><td>Gmsh / runtime</td><td>Bundled with installer or portable runtime</td></tr>
+</table>
+<p>Default path: <code>%ProgramFiles%\OpenStrata2D</code>. Optional desktop shortcut and Start Menu entry.</p>
+<h3 id="22-first-install">2.2 First install</h3>
+<ol>
+<li>Get <code>OpenStrata2D-Setup-&lt;version&gt;.exe</code> from the release folder.</li>
+<li>Run the wizard.</li>
+<li>If SmartScreen warns about an unknown publisher, choose <strong>Run anyway</strong> after verifying the source.</li>
+<li>Start <strong>OpenStrata2D</strong> from the Start Menu.</li>
+</ol>
+<h3 id="23-dev-portable-run-used-for-screenshots">2.3 Dev / portable run (used for screenshots)</h3>
+<p>From the repo you can also run:</p>
+<p><code>src\Geo2D.App\bin\Release\net8.0-windows\OpenStrata2D.exe</code></p>
+<p>All screenshots in this manual are <strong>real window captures</strong> from that build (not mockups).</p>
+<h3 id="24-about-dialog">2.4 About dialog</h3>
+<p><strong>Help → About</strong> shows product name, version, and license summary.</p>
+<figure><img src="manual-assets-en/02g-about.png" alt="About dialog"/><figcaption>About dialog</figcaption></figure>
+<hr/>
+<h2 id="3-new-project-and-ui-layout">3. New project and UI layout</h2>
+<h3 id="31-new-project">3.1 New project</h3>
+<ol>
+<li>If no project is open, the top bar prompts you to create one via <strong>File → New</strong>.</li>
+<li><strong>File → New</strong> (or toolbar New), pick a project folder, confirm.</li>
+</ol>
+<figure><img src="manual-assets-en/01-new-project.png" alt="New project dialog"/><figcaption>New project dialog</figcaption></figure>
+<p>Empty main window after creation:</p>
+<figure><img src="manual-assets-en/02b-main-empty.png" alt="Empty main window"/><figcaption>Empty main window</figcaption></figure>
+<h3 id="32-main-layout">3.2 Main layout</h3>
+<table>
+<tr><th>Area</th><th>Role</th></tr>
+<tr><td>Menu bar</td><td>File / View / Analysis / Tools / Post / Language / Help</td></tr>
+<tr><td>Work tabs (Ribbon)</td><td><strong>Geometry → Mesh → Boundary → Analysis → Results → Tools</strong> (and Quick Model when present)</td></tr>
+<tr><td>Left model tree</td><td>Model / Analysis / Results; geometry, mesh groups, BCs, loads, stages</td></tr>
+<tr><td>Center viewport</td><td>XY plane; wheel zoom, MMB pan, <code>Ctrl+F</code> zoom extents</td></tr>
+<tr><td>Right / floating props</td><td>Name, material, mesh group, water summary for selection</td></tr>
+<tr><td>Bottom</td><td>Command prompt and log</td></tr>
+</table>
+<figure><img src="manual-assets-en/02-main-layout.png" alt="Main layout"/><figcaption>Main layout</figcaption></figure>
+<p><strong>Model tree — Model:</strong></p>
+<figure><img src="manual-assets-en/02c-sidetree-model.png" alt="Model tree"/><figcaption>Model tree</figcaption></figure>
+<p><strong>Model tree — Analysis / Results:</strong></p>
+<figure><img src="manual-assets-en/02d-sidetree-analysis.png" alt="Analysis tree"/><figcaption>Analysis tree</figcaption></figure>
+<figure><img src="manual-assets-en/02e-sidetree-results.png" alt="Results tree"/><figcaption>Results tree</figcaption></figure>
+<p><strong>Geometry work tab ready:</strong></p>
+<figure><img src="manual-assets-en/02f-worktab-geom.png" alt="Geometry tab"/><figcaption>Geometry tab</figcaption></figure>
+<h3 id="33-menu-snapshots">3.3 Menu snapshots</h3>
+<table>
+<tr><th>Menu</th><th>Shot</th></tr>
+<tr><td>Geometry</td><td><img src="manual-assets-en/13-menu-geom.png" alt="Geom menu"/></td></tr>
+<tr><td>Mesh</td><td><img src="manual-assets-en/13b-menu-mesh.png" alt="Mesh menu"/></td></tr>
+<tr><td>Boundary</td><td><img src="manual-assets-en/13c-menu-boundary.png" alt="Boundary menu"/></td></tr>
+<tr><td>Analysis</td><td><img src="manual-assets-en/13d-menu-analysis.png" alt="Analysis menu"/></td></tr>
+</table>
+<p><strong>File menu:</strong> New, Open (<code>project.db</code>), Open project folder, Save, Import DXF, Load example, Exit.</p>
+<h3 id="34-project-folder-layout">3.4 Project folder layout</h3>
+<pre><code>&lt;project&gt;/
+  project.db      # SQLite project DB
+  mesh/           # Mesh and maps
+  scripts/        # Generated Tcl / helpers (incl. tcl_mech)
+  results/        # VTU / PVD / post.json / result.json</code></pre>
+<hr/>
+<h2 id="4-geometry-modeling">4. Geometry modeling</h2>
+<h3 id="41-draw-line-polyline-rectangle-circle-arc">4.1 Draw (line / polyline / rectangle / circle / arc)</h3>
+<ol>
+<li>Switch to work tab <strong>Geometry</strong>.</li>
+<li>Click tools such as <strong>Line</strong>, <strong>Polyline</strong>, <strong>Rectangle</strong>, <strong>Circle</strong>, <strong>3-point arc</strong>, <strong>Start-center-end arc</strong>.</li>
+<li>Or open <strong>Geometry/Region...</strong> for precise coordinate input.</li>
+</ol>
+<figure><img src="manual-assets-en/03-draw-line.png" alt="Draw line"/><figcaption>Draw line</figcaption></figure>
+<figure><img src="manual-assets-en/03b-draw-polyline.png" alt="Polyline"/><figcaption>Polyline</figcaption></figure>
+<figure><img src="manual-assets-en/03c-draw-rect.png" alt="Rectangle"/><figcaption>Rectangle</figcaption></figure>
+<figure><img src="manual-assets-en/03d-draw-circle.png" alt="Circle"/><figcaption>Circle</figcaption></figure>
+<figure><img src="manual-assets-en/03e-geom-window.png" alt="Geometry window"/><figcaption>Geometry window</figcaption></figure>
+<p><strong>Viewport tips:</strong></p>
+<ul>
+<li>Polyline: double-click / Enter / RMB to finish; <code>C</code> to close.</li>
+<li>Command line: absolute <code>x,y</code>, relative <code>@dx,dy</code>.</li>
+<li>Enable snaps (end/mid/intersection/grid) and ortho (F8).</li>
+</ul>
+<p>Example excavation geometry:</p>
+<figure><img src="manual-assets-en/03j-geometry-done.png" alt="Geometry done"/><figcaption>Geometry done</figcaption></figure>
+<h3 id="42-import-dxf">4.2 Import DXF</h3>
+<ol>
+<li><strong>File → Import DXF</strong>, or open the DXF dialog.</li>
+<li>Map layers (soil region, water line, editable lines, ignore, …).</li>
+<li>Imported lines edit like sketched lines.</li>
+</ol>
+<figure><img src="manual-assets-en/03f-dxf.png" alt="DXF import"/><figcaption>DXF import</figcaption></figure>
+<h3 id="43-create-split-faces">4.3 Create / split faces</h3>
+<ol>
+<li>Select lines that form closed loops (pick or box).</li>
+<li>Click <strong>Create faces</strong> (or confirm in the dialog).</li>
+<li>The app splits at intersections, finds minimal loops; nested faces become holes.</li>
+</ol>
+<figure><img src="manual-assets-en/03g-face-dialog.png" alt="Create faces"/><figcaption>Create faces</figcaption></figure>
+<figure><img src="manual-assets-en/03h-faces-viewport.png" alt="Faces in viewport"/><figcaption>Faces in viewport</figcaption></figure>
+<p>To cut an existing face with a line: select face + cutter → <strong>Split face by line</strong>.</p>
+<figure><img src="manual-assets-en/03i-split-face.png" alt="Split face"/><figcaption>Split face</figcaption></figure>
+<hr/>
+<h2 id="5-select-delete-move-and-copy">5. Select, delete, move, and copy</h2>
+<h3 id="51-selection-filter-important">5.1 Selection filter (important)</h3>
+<table>
+<tr><th>Filter</th><th>Meaning</th></tr>
+<tr><td><strong>Vertex</strong></td><td>Geometry point (sketch endpoint), <strong>not</strong> a mesh node</td></tr>
+<tr><td><strong>Line</strong></td><td>Geometry line</td></tr>
+<tr><td><strong>Face</strong></td><td>Geometry face / region</td></tr>
+<tr><td><strong>Node</strong> (in BC/load dialogs)</td><td><strong>Mesh node</strong> (mesh first)</td></tr>
+</table>
+<figure><img src="manual-assets-en/04d-filter-labels.png" alt="Filter labels"/><figcaption>Filter labels</figcaption></figure>
+<figure><img src="manual-assets-en/04-pick-vertex.png" alt="Pick vertex"/><figcaption>Pick vertex</figcaption></figure>
+<figure><img src="manual-assets-en/04b-pick-line.png" alt="Pick line"/><figcaption>Pick line</figcaption></figure>
+<figure><img src="manual-assets-en/04c-pick-face.png" alt="Pick face"/><figcaption>Pick face</figcaption></figure>
+<p><strong>Box select:</strong> L→R window, R→L crossing; <code>Ctrl</code> adds.</p>
+<h3 id="52-delete-move-copy">5.2 Delete / move / copy</h3>
+<ol>
+<li>Use <strong>Select</strong>, pick objects.</li>
+<li><code>Delete</code> or toolbar <strong>Delete</strong>.</li>
+<li><strong>Move</strong> / <strong>Copy</strong>: base point → target; ortho/snaps help.</li>
+<li><code>Ctrl+Z</code> / <code>Ctrl+Y</code> undo / redo.</li>
+</ol>
+<p>Break, break at intersection, cross-split, trim, extend live on the <strong>Geometry</strong> tab.</p>
+<hr/>
+<h2 id="6-materials-and-properties">6. Materials and properties</h2>
+<p>Workflow: <strong>Material → Property (1D/2D) → Assign to lines/faces → then mesh</strong>.</p>
+<h3 id="61-material-list">6.1 Material list</h3>
+<p><strong>Materials...</strong> (Mesh tab or Tools menu):</p>
+<figure><img src="manual-assets-en/05-material-list.png" alt="Material list"/><figcaption>Material list</figcaption></figure>
+<ul>
+<li><strong>Add elastic</strong></li>
+<li><strong>Add Mohr-Coulomb</strong></li>
+<li><strong>Add HardeningSoil</strong> (if available)</li>
+</ul>
+<p>Double-click a row to edit.</p>
+<h3 id="62-elastic">6.2 Elastic</h3>
+<figure><img src="manual-assets-en/05b-material-elastic.png" alt="Elastic editor"/><figcaption>Elastic editor</figcaption></figure>
+<p>Parameters: E, ν, ρ (see UI unit hints), optional K0, permeability k (for seepage).</p>
+<h3 id="63-mohr-coulomb">6.3 Mohr-Coulomb</h3>
+<p>UI type is <strong>Mohr-Coulomb</strong> (c, φ, ψ, E, ν, ρ). Solving writes the in-house nDMaterial MohrCoulomb. Drucker-Prager cannot be created; old materials are rejected at solve time.</p>
+<table>
+<tr><th>Param</th><th>Notes</th></tr>
+<tr><td>E, ν, ρ</td><td>Elastic part</td></tr>
+<tr><td>c, φ, ψ</td><td>Strength & dilation; often non-associated ψ=0 with 0≤ψ≤φ</td></tr>
+<tr><td>K0</td><td>Empty → auto (e.g. Jaky); editable</td></tr>
+<tr><td>k</td><td>Permeability m/s for steady seepage</td></tr>
+</table>
+<h3 id="64-hardeningsoil-hs">6.4 HardeningSoil (HS)</h3>
+<p>If HS plugin is present: <strong>Add HardeningSoil</strong>.</p>
+<figure><img src="manual-assets-en/05d-material-hs.png" alt="HS editor"/><figcaption>HS editor</figcaption></figure>
+<h3 id="65-permeability-k">6.5 Permeability k</h3>
+<p>Before seepage, set <strong>k (m/s)</strong> on materials:</p>
+<figure><img src="manual-assets-en/05e-material-k.png" alt="Material k"/><figcaption>Material k</figcaption></figure>
+<p>If missing, validation warns; solve may fall back to 1e-5 m/s.</p>
+<h3 id="66-properties-1d-2d">6.6 Properties (1D / 2D)</h3>
+<ol>
+<li>Open <strong>Properties...</strong>.</li>
+<li>Create <strong>2D/face property</strong> (soil material) or <strong>1D property</strong> (beam/truss/pile section).</li>
+<li>Assign to selected faces/lines.</li>
+</ol>
+<figure><img src="manual-assets-en/05f-props-list.png" alt="Property list"/><figcaption>Property list</figcaption></figure>
+<figure><img src="manual-assets-en/05g-face-prop.png" alt="2D face property"/><figcaption>2D face property</figcaption></figure>
+<figure><img src="manual-assets-en/05h-line-prop.png" alt="1D line property"/><figcaption>1D line property</figcaption></figure>
+<figure><img src="manual-assets-en/05i-materials-assigned.png" alt="Materials assigned"/><figcaption>Materials assigned</figcaption></figure>
+<hr/>
+<h2 id="7-meshing">7. Meshing</h2>
+<h3 id="71-size-control-seeding">7.1 Size control (seeding)</h3>
+<p>After properties, before meshing: set size control on selected <strong>lines</strong> (segment count or size).</p>
+<figure><img src="manual-assets-en/06-size-control.png" alt="Size control"/><figcaption>Size control</figcaption></figure>
+<h3 id="72-mesh-1d-lines">7.2 Mesh 1D (lines)</h3>
+<p><strong>Mesh</strong> tab → <strong>Mesh — Line (1D)</strong>: targets → seed / 1D prop → mesh group → generate.</p>
+<figure><img src="manual-assets-en/06b-mesh-1d.png" alt="1D mesh"/><figcaption>1D mesh</figcaption></figure>
+<h3 id="73-mesh-2d-faces">7.3 Mesh 2D (faces)</h3>
+<p><strong>Mesh — Face (2D)</strong>: faces → size → optional FaceProp → mesh group → element type (quad/tri) → mesh.</p>
+<figure><img src="manual-assets-en/06c-mesh-2d.png" alt="2D mesh"/><figcaption>2D mesh</figcaption></figure>
+<figure><img src="manual-assets-en/06d-meshed.png" alt="Meshed"/><figcaption>Meshed</figcaption></figure>
+<figure><img src="manual-assets-en/06e-mesh-2d-run.png" alt="Mesh viewport"/><figcaption>Mesh viewport</figcaption></figure>
+<p>Quality checks report aspect ratio, min angle, Jacobian, etc.</p>
+<hr/>
+<h2 id="8-boundaries-and-loads">8. Boundaries and loads</h2>
+<p>Work tab <strong>Boundary</strong>. Toolbar: <strong>Constraint</strong>, <strong>Displacement</strong>, <strong>Nodal head</strong>, <strong>Seepage face</strong>, plus load buttons.</p>
+<h3 id="81-mechanical-constraints-basic-advanced">8.1 Mechanical constraints (Basic / Advanced)</h3>
+<p><strong>Constraint</strong> opens the dialog.</p>
+<p><strong>Basic:</strong> fixed, horizontal/vertical roller; targets: vertex, line, or boxed mesh nodes (BOX).</p>
+<figure><img src="manual-assets-en/07-boundary-basic.png" alt="Constraint basic"/><figcaption>Constraint basic</figcaption></figure>
+<p><strong>Advanced:</strong> per-DOF settings.</p>
+<figure><img src="manual-assets-en/07b-boundary-advanced.png" alt="Constraint advanced"/><figcaption>Constraint advanced</figcaption></figure>
+<p><strong>Picking:</strong></p>
+<ul>
+<li><strong>Vertex</strong> → geometry points  </li>
+<li><strong>Line</strong> → geometry edges  </li>
+<li><strong>Node</strong> → <strong>box-select mesh nodes</strong> or click nearest node  </li>
+</ul>
+<figure><img src="manual-assets-en/07d-pick-vertex-bc.png" alt="Pick vertex BC"/><figcaption>Pick vertex BC</figcaption></figure>
+<figure><img src="manual-assets-en/07e-node-box.png" alt="Box mesh nodes"/><figcaption>Box mesh nodes</figcaption></figure>
+<figure><img src="manual-assets-en/07c-boundary-applied.png" alt="BCs applied"/><figcaption>BCs applied</figcaption></figure>
+<h3 id="82-loads">8.2 Loads</h3>
+<table>
+<tr><th>Type</th><th>Entry</th><th>Shot</th></tr>
+<tr><td>Point force</td><td>Boundary → Force</td><td><img src="manual-assets-en/08-load-force.png" alt="Force"/></td></tr>
+<tr><td>Edge pressure</td><td>Pressure</td><td><img src="manual-assets-en/08b-load-pressure.png" alt="Pressure"/></td></tr>
+<tr><td>Gravity</td><td>Gravity</td><td><img src="manual-assets-en/08c-load-gravity.png" alt="Gravity"/></td></tr>
+<tr><td>Moment / body / prestress</td><td>Matching buttons</td><td>(similar dialogs)</td></tr>
+</table>
+<p>Pick/box targets, fill components, <strong>Apply/OK</strong>.</p>
+<figure><img src="manual-assets-en/08d-loads-applied.png" alt="Loads applied"/><figcaption>Loads applied</figcaption></figure>
+<hr/>
+<h2 id="9-water-table-and-seepage-bcs">9. Water table and seepage BCs</h2>
+<h3 id="91-region-water-piezometric-line">9.1 Region water / piezometric line</h3>
+<ul>
+<li>Set <strong>groundwater level y</strong> on face/region (horizontal WL).</li>
+<li>Or a <strong>piezometric polyline</strong> <code>x1,y1; x2,y2; …</code> (overrides y when non-empty).</li>
+</ul>
+<figure><img src="manual-assets-en/09-water-y.png" alt="Water y"/><figcaption>Water y</figcaption></figure>
+<figure><img src="manual-assets-en/09b-water-piezo.png" alt="Piezometric"/><figcaption>Piezometric</figcaption></figure>
+<p>Stages can set <strong>stage water</strong> (global or per region/mesh group):</p>
+<figure><img src="manual-assets-en/09c-stage-water.png" alt="Stage water"/><figcaption>Stage water</figcaption></figure>
+<p>If a stage checks <strong>Seepage</strong>, steady seepage runs first for that stage:</p>
+<figure><img src="manual-assets-en/09d-stage-seepage.png" alt="Stage seepage"/><figcaption>Stage seepage</figcaption></figure>
+<h3 id="92-seepage-bc-group-nodal-head-seepage-face">9.2 Seepage BC group (nodal head / seepage face)</h3>
+<p>On <strong>Boundary</strong>: <strong>Nodal head</strong> or <strong>Seepage face</strong>, or Constraint dialog <strong>Seepage</strong> page. Separate from mechanical BCs (GTS-style).</p>
+<p><strong>Nodal head:</strong> total or pressure head; optional “Q=0 when total head &lt; elevation head”.</p>
+<figure><img src="manual-assets-en/07f-seepage-head.png" alt="Seepage head"/><figcaption>Seepage head</figcaption></figure>
+<p><strong>Seepage face:</strong> exit/phreatic-type; pressure head = 0 (total head = elevation y).</p>
+<figure><img src="manual-assets-en/07g-seepage-face.png" alt="Seepage face"/><figcaption>Seepage face</figcaption></figure>
+<p>Targets: vertex / line / boxed mesh nodes. Groups can be activated in stages.</p>
+<hr/>
+<h2 id="10-construction-stage-sets-and-analysis-cases">10. Construction stage sets and analysis cases</h2>
+<h3 id="101-stage-sets">10.1 Stage sets</h3>
+<p><strong>Analysis</strong> → <strong>Construction stage set...</strong>. Types include:</p>
+<ul>
+<li>Stress  </li>
+<li>Seepage  </li>
+<li>Stress–seepage–slope  </li>
+</ul>
+<figure><img src="manual-assets-en/10-stage-set.png" alt="Stage set"/><figcaption>Stage set</figcaption></figure>
+<figure><img src="manual-assets-en/10b-stage-set-seepage.png" alt="Stage set seepage"/><figcaption>Stage set seepage</figcaption></figure>
+<figure><img src="manual-assets-en/10c-stage-set-slope.png" alt="Stage set slope"/><figcaption>Stage set slope</figcaption></figure>
+<h3 id="102-stage-manager">10.2 Stage manager</h3>
+<p><strong>Construction stages...</strong>: initial stress (K0 / gravity / none), stage list, activate/deactivate regions·mesh groups·members·BCs·loads·water, optional end-of-stage SRM.</p>
+<figure><img src="manual-assets-en/10d-stage-manage.png" alt="Stage manager"/><figcaption>Stage manager</figcaption></figure>
+<figure><img src="manual-assets-en/10e-stage-add.png" alt="Add stage"/><figcaption>Add stage</figcaption></figure>
+<p>Suggested flow: check cumulative preview → Save → Solve.</p>
+<h3 id="103-analysis-cases-what-actually-solves">10.3 Analysis cases (what actually solves)</h3>
+<p><strong>Analysis solve...</strong> lists runnable types, e.g.:</p>
+<ul>
+<li>Static  </li>
+<li>Construction stages  </li>
+<li>Slope SRM  </li>
+<li>Steady seepage  </li>
+</ul>
+<figure><img src="manual-assets-en/11-analysis.png" alt="Analysis window"/><figcaption>Analysis window</figcaption></figure>
+<table>
+<tr><th>Type</th><th>Shot</th></tr>
+<tr><td>Static</td><td><img src="manual-assets-en/11b-analysis-static.png" alt="Static"/></td></tr>
+<tr><td>Staged</td><td><img src="manual-assets-en/11c-analysis-staged.png" alt="Staged"/></td></tr>
+<tr><td>SRM</td><td><img src="manual-assets-en/11d-analysis-srm.png" alt="SRM"/></td></tr>
+</table>
+<figure><img src="manual-assets-en/11e-analysis-solve.png" alt="Ready to solve"/><figcaption>Ready to solve</figcaption></figure>
+<p>Staged construction and standalone SRM are usually mutually exclusive in the UI; details live in the stage manager. Eigenvalue analysis may also appear depending on build.</p>
+<hr/>
+<h2 id="11-solve-opensees-tcl">11. Solve (OpenSees Tcl)</h2>
+<h3 id="111-how-to-run">11.1 How to run</h3>
+<ol>
+<li><strong>Save</strong> the project.  </li>
+<li>Confirm mesh, BCs/loads/stages are complete.  </li>
+<li>In <strong>Analysis solve</strong>, pick type/target → <strong>Solve</strong>; or use Analysis tab / menu.  </li>
+</ol>
+<p>The app writes Tcl, runs <strong>OpenSees.exe</strong>, and writes <code>results/</code> (<code>post.json</code>, <code>result.json</code>, VTU/PVD, …).</p>
+<h3 id="112-kernel-convention">11.2 Kernel convention</h3>
+<table>
+<tr><th>Correct</th><th>Note</th></tr>
+<tr><td><strong>OpenSees.exe + Tcl</strong></td><td>Default and recommended path</td></tr>
+<tr><td>Removed / non-default OpenSeesPy</td><td><strong>Do not</strong> treat as default; if old menu strings remain, the real backend is Tcl</td></tr>
+</table>
+<p>Log markers: <code>backend=tcl</code>, <code>OpenSees.exe</code>, <code>[tcl-mech]</code>, <code>[seepage-tcl]</code>.</p>
+<h3 id="113-after-solve">11.3 After solve</h3>
+<figure><img src="manual-assets-en/12-solved.png" alt="Solved"/><figcaption>Solved</figcaption></figure>
+<hr/>
+<h2 id="12-post-processing">12. Post-processing</h2>
+<h3 id="121-open-post">12.1 Open post</h3>
+<ul>
+<li>Work tab <strong>Results</strong> → <strong>Post-process...</strong>  </li>
+<li>Or menu <strong>Post-process</strong>  </li>
+</ul>
+<figure><img src="manual-assets-en/12b-post.png" alt="Post window"/><figcaption>Post window</figcaption></figure>
+<h3 id="122-mechanical-results">12.2 Mechanical results</h3>
+<p>After picking result set / stage:</p>
+<ul>
+<li>Displacement components / magnitude  </li>
+<li>Stress / plastic zone (Mohr-Coulomb)  </li>
+<li>Structural forces, sections, query  </li>
+</ul>
+<figure><img src="manual-assets-en/12c-post-results.png" alt="Post results"/><figcaption>Post results</figcaption></figure>
+<h3 id="123-seepage-results-total-head-pore-pressure-streamlines">12.3 Seepage results (total head / pore pressure + streamlines)</h3>
+<p>Switch field variables:</p>
+<ul>
+<li><strong>Total head h</strong>  </li>
+<li><strong>Pore pressure u</strong>  </li>
+<li>Gradient / Darcy velocity (build-dependent)  </li>
+<li><strong>Streamlines</strong> (Results tab toggle)  </li>
+</ul>
+<p>The figure below is the OpenStrata2D post-processing view of total-head contours (with the colour scale) after a steady seepage analysis of the diaphragm-wall / cut-off-wall example (flow around the wall):</p>
+<figure><img src="manual-assets-en/12d-seepage-head-plot.png" alt="Post-processing: seepage total-head contours"/><figcaption>Post-processing: seepage total-head contours</figcaption></figure>
+<p>Log summaries include head range, max pore pressure, gradient, Darcy velocity.</p>
+<hr/>
+<h2 id="13-faq-and-conventions">13. FAQ and conventions</h2>
+<h3 id="131-create-a-project-first">13.1 Create a project first</h3>
+<p>Geometry / mesh / BC buttons are gated until <strong>File → New</strong> (or Open).</p>
+<h3 id="132-vertex-mesh-node">13.2 Vertex ≠ mesh node</h3>
+<ul>
+<li><strong>Vertex</strong> = geometry point  </li>
+<li><strong>Node</strong> = mesh node (mesh first, then box-select)  </li>
+</ul>
+<p>Mixing them places constraints on the wrong entities.</p>
+<h3 id="133-units">13.3 Units</h3>
+<p>Default SI: length m; E, c, stress often shown/entered as kPa (stored Pa); ρ kg/m³; φ, ψ in degrees. Stay consistent within a project.</p>
+<h3 id="134-solve-troubleshooting">13.4 Solve troubleshooting</h3>
+<ol>
+<li>Check the bottom log: missing constraints, materials, mesh, head BCs.  </li>
+<li>Mohr-Coulomb non-convergence: strength params, missing initial-stress stage, oversized loads, bad supports.  </li>
+<li>Seepage: material k; water / nodal head / seepage face set.  </li>
+<li>Confirm OpenSees.exe is under the solvers path of the install/run directory.</li>
+</ol>
+<h3 id="135-paths-not-to-rely-on">13.5 Paths not to rely on</h3>
+<ul>
+<li>Do <strong>not</strong> treat removed OpenSeesPy as the default solve path.  </li>
+<li>Product name is <strong>OpenStrata2D</strong>.  </li>
+<li>Plastic soil is <strong>Mohr-Coulomb</strong> or <strong>HardeningSoil</strong>. Drucker-Prager is no longer a material choice.</li>
+</ul>
+<h3 id="136-save-and-backup">13.6 Save and backup</h3>
+<p>Save regularly; copy the whole project folder for milestones. <code>project.db</code> is the source of truth — avoid half-editing it outside the app.</p>
+<h3 id="137-language-and-this-manual">13.7 Language and this manual</h3>
+<ul>
+<li>UI language follows the system by default (<code>zh*</code> → Chinese, otherwise English); a saved preference wins.  </li>
+<li><strong>Help → User Manual</strong> opens the PDF matching the <strong>current UI language</strong>: Chinese UI → <code>OpenStrata2D用户说明书.pdf</code>; otherwise → <code>OpenStrata2D_User_Manual.pdf</code>.</li>
+</ul>
+<hr/>
+<h2 id="appendix-a-screenshot-sources">Appendix A. Screenshot sources</h2>
+<p>Figures live in <code>docs/manual-assets-en/</code> (English UI; Chinese edition keeps <code>docs/manual-assets/</code>). Captured with <code>--lang en-US</code> via built-in GUI audit/demo flags (<code>--ui-audit</code>, <code>--pit-gui-e2e</code>, <code>--water-set-demo</code>, <code>--button-audit</code>, <code>--today-gui-verify</code>, <code>--bc-load-button-audit</code>, <code>--pick-unify-audit</code>, <code>--geom-mesh-gui-audit2</code>, <code>--stage-case-gui-audit</code>).</p>
+<h2 id="appendix-b-quick-checklist">Appendix B. Quick checklist</h2>
+<ul>
+<li>[ ] Project created and saved  </li>
+<li>[ ] Geometry closed; faces created  </li>
+<li>[ ] Materials (DP/elastic/HS + k) and 1D/2D properties assigned  </li>
+<li>[ ] Mesh acceptable quality  </li>
+<li>[ ] Mechanical BCs/loads; for seepage: water / nodal head / seepage face  </li>
+<li>[ ] Analysis type matches stage set  </li>
+<li>[ ] Backend is OpenSees.exe Tcl  </li>
+<li>[ ] Post can show displacement/stress or total head/pore pressure  </li>
+</ul>
+<hr/>
+<p><em>OpenStrata2D User Manual · 0.3 · EN 2026-10-23 Asia/Shanghai</em></p>
+</body></html>

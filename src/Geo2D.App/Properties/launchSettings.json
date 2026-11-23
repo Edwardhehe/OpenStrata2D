@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "OpenStrata2D": {
+      "commandName": "Project",
+      "dotnetRunMessages": true
+    }
+  }
+}

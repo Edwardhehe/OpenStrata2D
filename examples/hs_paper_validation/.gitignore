@@ -1,0 +1,5 @@
+_*
+__pycache__/
+out/
+# 保留 results 交付物（强制已入库）；忽略临时指标文本
+results/_oed_*

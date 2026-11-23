@@ -1,0 +1,10 @@
+{
+  "case": "OpenSees_FE_single_element_CD",
+  "driver": "OpenSees.exe_nD_quad_PlaneStrain",
+  "verdict": "SKIP",
+  "analyze_done": true,
+  "n_q_samples": 20,
+  "q_last": -0.1161796929436444,
+  "reason": "OpenSees PlaneStrain single-quad cannot impose drained CTC (const sigma3) reliably: material IC + axial SP yields confined PS compression, not servoed CD; prior probes showed revertToStart clears IC and hydrostatic load path hits strength. Homologous verification retained via ctypes HS_* ntens=6 CTC (paper_validation).",
+  "alternative": "ctypes CTC in examples/hs_paper_validation/triaxial_ctypes_cd.py + this suite"
+}

@@ -1,0 +1,42 @@
+{
+  "case": "HS_Small_G0_gamma07",
+  "driver": "ctypes_HS_Create_ntens6_simple_shear",
+  "verdict": "PASS",
+  "criteria": "G_on/G_off>=1.5; ON decays with gamma; larger gamma07 -> slower decay at gamma=1e-3",
+  "G_off_first": 24140.625580834123,
+  "G_on_first": 42930.426728738996,
+  "ratio_on_off": 1.7783477310887332,
+  "G_on_end": 8414.468987525752,
+  "G_at_1e-3_g07": 18953.966991481677,
+  "G_at_1e-3_g07x10": 35588.30064569563,
+  "metrics": {
+    "off": {
+      "gamma07": 0.0001,
+      "G0_input": 25000.024999999998,
+      "Gur": 25000.0,
+      "G_tang0": 25000.024999999998,
+      "G_sec_first": 24140.625580834123,
+      "G_at_gamma07": NaN,
+      "G_over_G0_at_g07": NaN
+    },
+    "on_g3": {
+      "gamma07": 0.0001,
+      "G0_input": 75000.0,
+      "Gur": 25000.0,
+      "G_tang0": 75000.0,
+      "G_sec_first": 42930.426728738996,
+      "G_at_gamma07": NaN,
+      "G_over_G0_at_g07": NaN
+    },
+    "on_g3_g07x10": {
+      "gamma07": 0.001,
+      "G0_input": 75000.0,
+      "Gur": 25000.0,
+      "G_tang0": 75000.0,
+      "G_sec_first": 69351.66976044662,
+      "G_at_gamma07": 35588.30064569563,
+      "G_over_G0_at_g07": 0.4745106752759417
+    }
+  },
+  "note": "No digitized Benz HS-Small lab curve in-repo; trend vs HD/Benz07 formulas + ON/OFF/sensitivity."
+}

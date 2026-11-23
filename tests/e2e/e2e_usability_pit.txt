@@ -1,0 +1,90 @@
+# 全量可用性：简化半基坑剖面，几何→面→材料/属性→尺寸控制→网格→边界→荷载→Undo→开窗冒烟→存盘重开→静力求解
+# 外框 0~20 x -16~0；坑内分层 y=-2/-4/-6（x0~5）；地基层 y=-6；地连墙 x=5（0~-10）
+# 土体用 MohrCoulomb（addmat … mc）。Drucker-Prager 已从产品移除，脚本不再使用。
+pixel 0.02
+log 1.几何：外框+坑内分层+地层+地连墙
+tool Rect
+text 0,-16
+text 20,0
+tool Line
+text 0,-2
+text 5,-2
+text 0,-4
+text 5,-4
+text 0,-6
+text 20,-6
+text 5,0
+text 5,-10
+tool Select
+box -1,-17 21,1
+bri
+tool Select
+box -1,-17 21,1
+faces
+expect-regions 5
+undo
+redo
+expect-regions 5
+log 2.材料：填土+地基 MC（摩尔-库仑），赋属性，K0
+addmat fill mc E=10e6 nu=0.3 rho=1800 c=30e3 phi=30 psi=0
+addmat base mc E=30e6 nu=0.3 rho=2000 c=60e3 phi=35 psi=0
+material 2,-1 fill
+material 2,-3 fill
+material 2,-5 fill
+material 12,-3 fill
+material 10,-12 base
+expect-soil
+k0 fill auto
+k0 base 0.45
+log 3.尺寸控制：地连墙边加密（seed=等分数）
+tool Select
+click 5,-1
+ctrlclick 5,-3
+ctrlclick 5,-5
+ctrlclick 5,-8
+seed 12
+log 4.划分网格：面网格分组 + 全局生成
+window mesh
+faceat 2,-1
+meshface 0.5 quad exc1
+faceat 2,-3
+meshface 0.5 quad exc2
+faceat 2,-5
+meshface 0.5 quad exc3
+faceat 12,-3
+meshface 0.6 quad retained
+faceat 10,-12
+meshface 1.0 quad base
+lc 0.8
+mesh
+expect-nodes 80 min
+quality
+log 5.边界约束：外框固定/侧向 + 附加固定点
+bbox-supports
+addbc fixed at=0,-16
+addbc fix_ux at=0,-8
+addbc fix_uy at=10,-16
+log 6.荷载：自重 + 地表超载
+addgravity
+addcase 地表超载
+addload edge_pressure at=12,0 q1=20e3 case=2 name=surcharge
+log 7.横切：模型树 material/geom；分析树 constraint/load；开窗冒烟；存盘重开
+expect-tree-has material,geom,meshgroup
+sidetree analysis
+expect-tree-has constraint,load,acase
+sidetree model
+window material
+window props
+window boundary
+window load
+window draw-geom
+window face
+save
+verify-reopen
+expect-regions 5
+expect-soil
+log 8.静力求解（自重+超载）
+allcases on
+solve
+expect-log [result]
+window post

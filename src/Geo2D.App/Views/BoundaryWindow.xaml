@@ -1,0 +1,160 @@
+<Window x:Class="Geo2D.App.Views.BoundaryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Geo2D.App.Views"
+        xmlns:vm="clr-namespace:Geo2D.App.ViewModels"
+        xmlns:conv="clr-namespace:Geo2D.App.Converters"
+        Title="{DynamicResource Win.Boundary}" Width="380" MinWidth="340" MaxWidth="440" SizeToContent="Height"
+        MaxHeight="640" ResizeMode="CanResizeWithGrip" ShowInTaskbar="False"
+        WindowStartupLocation="Manual">
+  <Window.Resources>
+    <conv:StringEqualsToVisConverter x:Key="EqVis"/>
+    <BooleanToVisibilityConverter x:Key="BoolVis"/>
+    <Style TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,2,6,2"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="Padding" Value="3,1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="22"/>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="2,1"/>
+      <Setter Property="MinHeight" Value="22"/>
+    </Style>
+    <Style x:Key="FormBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Width" Value="72"/>
+      <Setter Property="Margin" Value="2,1"/>
+    </Style>
+    <Style x:Key="DofCheck" TargetType="CheckBox">
+      <Setter Property="Margin" Value="4,4"/>
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="8" DataContext="{Binding SelectedConstraint}">
+    <!-- 底栏：左列表/清除；右 确定/取消/适用 -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0"
+               DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="☰" Width="28" Height="26" Margin="0,0,4,0" Padding="0"
+                ToolTip="{DynamicResource Bound.List.Tip}"
+                Command="{Binding BoundFocusTreeCommand}"/>
+        <Button Content="⌫" Width="28" Height="26" Padding="0"
+                ToolTip="{DynamicResource Bound.Delete}"
+                Command="{Binding DeleteBoundaryCommand}"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="{DynamicResource Common.Ok}" Command="{Binding ConfirmBoundaryCommand}"
+                Width="72" Margin="0,0,6,0" Padding="6,2"/>
+        <Button Content="{DynamicResource Common.Cancel}" Command="{Binding CancelBoundaryCommand}"
+                Width="72" Margin="0,0,6,0" Padding="6,2" IsCancel="True"/>
+        <Button Content="{DynamicResource Bound.Apply}" Command="{Binding ApplyEditsCommand}"
+                Width="72" Padding="6,2" IsDefault="True"/>
+      </StackPanel>
+    </DockPanel>
+
+    <!-- 顶栏：名称 -->
+    <Border DockPanel.Dock="Top" BorderBrush="#FFB0B0B0" BorderThickness="1" Background="#FFF5F7FA"
+            Padding="6,4" Margin="0,0,0,6">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="{DynamicResource Common.Name}" FontWeight="SemiBold"/>
+        <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+      </Grid>
+    </Border>
+
+    <TabControl SelectedIndex="0">
+      <!-- 高级：类型（铰接/无转动）+ 目标 + 2D 自由度 TX/TY + 边界组 -->
+      <TabItem Header="{DynamicResource Bound.Tab.Advanced}" x:Name="TabAdvanced">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
+          <StackPanel Margin="4">
+            <!-- 类型 -->
+            <GroupBox Header="{DynamicResource Common.Type}" Margin="0,0,0,6" Padding="6,4">
+              <ComboBox x:Name="BcType"
+                        ItemsSource="{Binding DataContext.ConstraintTypeChoices, RelativeSource={RelativeSource AncestorType=Window}}"
+                        DisplayMemberPath="Label" SelectedValuePath="Id"
+                        SelectedValue="{Binding DataContext.BoundConstraintType, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}"
+                        IsEnabled="{Binding DataContext.BoundTypeEditable, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            </GroupBox>
+
+            <!-- 目标 -->
+            <GroupBox Header="{DynamicResource Common.Target}" Margin="0,0,0,6" Padding="6,4">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="56"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="{DynamicResource Bound.TargetKind}"/>
+                <ComboBox Grid.Row="0" Grid.Column="1"
+                          ItemsSource="{Binding DataContext.BoundTargetKindChoices, RelativeSource={RelativeSource AncestorType=Window}}"
+                          DisplayMemberPath="Label" SelectedValuePath="Id"
+                          SelectedValue="{Binding DataContext.BoundTargetKind, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}"/>
+                <Button Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                        Content="{Binding DataContext.BoundSelectTargetText, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}"
+                        Command="{Binding DataContext.BoundPickTargetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        Margin="0,6,0,0" Padding="8,4" HorizontalAlignment="Stretch"
+                        ToolTip="{DynamicResource Bound.SelectTarget.Tip}"/>
+              </Grid>
+            </GroupBox>
+
+            <!-- 自由度（2D：TX TY） -->
+            <GroupBox Header="{DynamicResource Bound.Dof}" Margin="0,0,0,6" Padding="4"
+                      Visibility="{Binding DataContext.ShowBoundDofs, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVis}}">
+              <StackPanel Orientation="Horizontal">
+                <CheckBox Style="{StaticResource DofCheck}" Content="TX"
+                          IsChecked="{Binding DataContext.BoundDofTx, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                <CheckBox Style="{StaticResource DofCheck}" Content="TY"
+                          IsChecked="{Binding DataContext.BoundDofTy, RelativeSource={RelativeSource AncestorType=Window}}"/>
+              </StackPanel>
+            </GroupBox>
+
+            <!-- 边界组（无「…」管理按钮；下拉/手输组名） -->
+            <GroupBox Header="{DynamicResource Bound.Group}" Margin="0,0,0,6" Padding="4"
+                      ToolTip="{DynamicResource Bound.Group.Tip}">
+              <ComboBox IsEditable="True"
+                        Text="{Binding Group, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"
+                        ItemsSource="{Binding DataContext.ConstraintGroupNames, RelativeSource={RelativeSource AncestorType=Window}}"
+                        ToolTip="{DynamicResource Bound.Group.Tip}"/>
+            </GroupBox>
+
+            <GroupBox Header="{DynamicResource Bound.Box}" Margin="0,0,0,6" Padding="4"
+                      Visibility="{Binding DataContext.ShowBoundBox, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVis}}">
+              <WrapPanel>
+                <TextBlock Text="x0" Margin="4,0,2,0"/>
+                <TextBox Style="{StaticResource FormBox}" Text="{Binding BoxX0, TargetNullValue=''}"/>
+                <TextBlock Text="y0" Margin="4,0,2,0"/>
+                <TextBox Style="{StaticResource FormBox}" Text="{Binding BoxY0, TargetNullValue=''}"/>
+                <TextBlock Text="x1" Margin="4,0,2,0"/>
+                <TextBox Style="{StaticResource FormBox}" Text="{Binding BoxX1, TargetNullValue=''}"/>
+                <TextBlock Text="y1" Margin="4,0,2,0"/>
+                <TextBox Style="{StaticResource FormBox}" Text="{Binding BoxY1, TargetNullValue=''}"/>
+              </WrapPanel>
+            </GroupBox>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 自动：外框支座向导 -->
+      <TabItem Header="{DynamicResource Bound.Tab.Auto}">
+        <StackPanel Margin="8,6">
+          <TextBlock Text="{DynamicResource Bound.Auto.Hint}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <Button Content="{DynamicResource Bound.AddFrame}"
+                  Command="{Binding DataContext.AddFrameSupportsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                  ToolTip="{DynamicResource Bound.AddFrame.Tip}" HorizontalAlignment="Left" Padding="10,4"/>
+        </StackPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

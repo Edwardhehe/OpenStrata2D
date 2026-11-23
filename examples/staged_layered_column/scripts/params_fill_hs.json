@@ -1,0 +1,488 @@
+{
+  "g": 9.81,
+  "analysis": "staged",
+  "solve_target": "all",
+  "materials": [
+    {
+      "id": 1,
+      "name": "黏土",
+      "type": "HardeningSoil",
+      "E": 120000000.0,
+      "nu": 0.2,
+      "rho": 2000.0,
+      "c": 40000.0,
+      "phi": 22.0,
+      "psi": 0.0,
+      "k0": null,
+      "E50": 40000000.0,
+      "Eoed": 40000000.0,
+      "Eur": 120000000.0,
+      "m": 0.5,
+      "pref": 100000.0,
+      "Rf": 0.9,
+      "useSmallStrain": false
+    },
+    {
+      "id": 2,
+      "name": "粉土",
+      "type": "HardeningSoil",
+      "E": 60000000.0,
+      "nu": 0.2,
+      "rho": 1900.0,
+      "c": 20000.0,
+      "phi": 26.0,
+      "psi": 0.0,
+      "k0": null,
+      "E50": 20000000.0,
+      "Eoed": 20000000.0,
+      "Eur": 60000000.0,
+      "m": 0.5,
+      "pref": 100000.0,
+      "Rf": 0.9,
+      "useSmallStrain": false
+    },
+    {
+      "id": 3,
+      "name": "填土",
+      "type": "HardeningSoil",
+      "E": 36000000.0,
+      "nu": 0.2,
+      "rho": 1800.0,
+      "c": 8000.0,
+      "phi": 30.0,
+      "psi": 0.0,
+      "k0": null,
+      "E50": 12000000.0,
+      "Eoed": 12000000.0,
+      "Eur": 36000000.0,
+      "m": 0.5,
+      "pref": 100000.0,
+      "Rf": 0.9,
+      "useSmallStrain": false
+    }
+  ],
+  "regions": [
+    {
+      "id": 1,
+      "name": "黏土",
+      "outer": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    },
+    {
+      "id": 2,
+      "name": "粉土",
+      "outer": [
+        3,
+        5,
+        6,
+        7
+      ],
+      "holes": [],
+      "material_id": 2,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    },
+    {
+      "id": 3,
+      "name": "填土",
+      "outer": [
+        6,
+        8,
+        9,
+        10
+      ],
+      "holes": [],
+      "material_id": 3,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    }
+  ],
+  "boundaries": [],
+  "loads": [
+    {
+      "id": 1,
+      "name": "gravity",
+      "type": "gravity",
+      "case_id": 1,
+      "target": "*",
+      "gx": 0.0,
+      "gy": -9.81,
+      "q1": null,
+      "q2": null,
+      "direction": "normal",
+      "dx": null,
+      "dy": null,
+      "fx": null,
+      "fy": null,
+      "kh": null,
+      "kv": null,
+      "water_y": null,
+      "gamma_w": null,
+      "mz": null
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "name": "base",
+      "target": "E1",
+      "type": "fixed",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null
+    },
+    {
+      "id": 2,
+      "name": "s1",
+      "target": "E4",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null
+    },
+    {
+      "id": 3,
+      "name": "s2",
+      "target": "E7",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null
+    },
+    {
+      "id": 4,
+      "name": "s3",
+      "target": "E10",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null
+    },
+    {
+      "id": 5,
+      "name": "s4",
+      "target": "E2",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null
+    },
+    {
+      "id": 6,
+      "name": "s5",
+      "target": "E5",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null
+    },
+    {
+      "id": 7,
+      "name": "s6",
+      "target": "E8",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": null
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "name": "g",
+      "stage": 1
+    }
+  ],
+  "combos": [],
+  "mesh": {
+    "lc": 1.0,
+    "nx": 4,
+    "ny": 12,
+    "element_type": "quad"
+  },
+  "points": [
+    {
+      "id": 1,
+      "x": 0,
+      "y": -12.0
+    },
+    {
+      "id": 2,
+      "x": 4.0,
+      "y": -12.0
+    },
+    {
+      "id": 3,
+      "x": 4.0,
+      "y": -8.0
+    },
+    {
+      "id": 4,
+      "x": 0,
+      "y": -8.0
+    },
+    {
+      "id": 5,
+      "x": 4.0,
+      "y": -4.0
+    },
+    {
+      "id": 6,
+      "x": 0,
+      "y": -4.0
+    },
+    {
+      "id": 7,
+      "x": 4.0,
+      "y": 0.0
+    },
+    {
+      "id": 8,
+      "x": 0,
+      "y": 0.0
+    }
+  ],
+  "edges": [
+    {
+      "id": 1,
+      "kind": "line",
+      "start": 1,
+      "end": 2,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 2,
+      "kind": "line",
+      "start": 2,
+      "end": 3,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 3,
+      "kind": "line",
+      "start": 3,
+      "end": 4,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 4,
+      "kind": "line",
+      "start": 4,
+      "end": 1,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 5,
+      "kind": "line",
+      "start": 3,
+      "end": 5,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 6,
+      "kind": "line",
+      "start": 5,
+      "end": 6,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 7,
+      "kind": "line",
+      "start": 6,
+      "end": 4,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 8,
+      "kind": "line",
+      "start": 5,
+      "end": 7,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 9,
+      "kind": "line",
+      "start": 7,
+      "end": 8,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 10,
+      "kind": "line",
+      "start": 8,
+      "end": 6,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    }
+  ],
+  "embedded_lines": [],
+  "structs": [],
+  "refinements": [],
+  "stages": {
+    "init": {
+      "method": "gravity"
+    },
+    "list": [
+      {
+        "id": 1,
+        "name": "黏土地基",
+        "seq": 0,
+        "reset_disp": true,
+        "water_y": null,
+        "steps": 24,
+        "items": [
+          {
+            "kind": "region",
+            "target_id": 2,
+            "target_name": "粉土",
+            "action": "deactivate",
+            "value": null
+          },
+          {
+            "kind": "region",
+            "target_id": 3,
+            "target_name": "填土",
+            "action": "deactivate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "name": "填粉土",
+        "seq": 1,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 24,
+        "items": [
+          {
+            "kind": "region",
+            "target_id": 2,
+            "target_name": "粉土",
+            "action": "activate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "name": "填填土",
+        "seq": 2,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 24,
+        "items": [
+          {
+            "kind": "region",
+            "target_id": 3,
+            "target_name": "填土",
+            "action": "activate",
+            "value": null
+          }
+        ]
+      }
+    ]
+  }
+}

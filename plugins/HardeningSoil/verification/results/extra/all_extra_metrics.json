@@ -1,0 +1,114 @@
+{
+  "dll": "D:\\102 振动分析\\09 opensees分析\\Geo2D\\plugins\\HardeningSoil\\build\\windows\\HardeningSoil.dll",
+  "version": "HardeningSoil/0.3.0-opensees-ndmaterial (numgeo HS-MN-Bricks)",
+  "results": [
+    {
+      "case": "HS_Small_G0_gamma07",
+      "driver": "ctypes_HS_Create_ntens6_simple_shear",
+      "verdict": "PASS",
+      "criteria": "G_on/G_off>=1.5; ON decays with gamma; larger gamma07 -> slower decay at gamma=1e-3",
+      "G_off_first": 24140.625580834123,
+      "G_on_first": 42930.426728738996,
+      "ratio_on_off": 1.7783477310887332,
+      "G_on_end": 8414.468987525752,
+      "G_at_1e-3_g07": 18953.966991481677,
+      "G_at_1e-3_g07x10": 35588.30064569563,
+      "metrics": {
+        "off": {
+          "gamma07": 0.0001,
+          "G0_input": 25000.024999999998,
+          "Gur": 25000.0,
+          "G_tang0": 25000.024999999998,
+          "G_sec_first": 24140.625580834123,
+          "G_at_gamma07": NaN,
+          "G_over_G0_at_g07": NaN
+        },
+        "on_g3": {
+          "gamma07": 0.0001,
+          "G0_input": 75000.0,
+          "Gur": 25000.0,
+          "G_tang0": 75000.0,
+          "G_sec_first": 42930.426728738996,
+          "G_at_gamma07": NaN,
+          "G_over_G0_at_g07": NaN
+        },
+        "on_g3_g07x10": {
+          "gamma07": 0.001,
+          "G0_input": 75000.0,
+          "Gur": 25000.0,
+          "G_tang0": 75000.0,
+          "G_sec_first": 69351.66976044662,
+          "G_at_gamma07": 35588.30064569563,
+          "G_over_G0_at_g07": 0.4745106752759417
+        }
+      },
+      "note": "No digitized Benz HS-Small lab curve in-repo; trend vs HD/Benz07 formulas + ON/OFF/sensitivity."
+    },
+    {
+      "case": "psi_dilatancy",
+      "driver": "ctypes_CTC",
+      "verdict": "PASS",
+      "criteria": "At eps1=5%, eps_v(psi=16)<eps_v(psi=0) (more dilation, compr.+); or late d(eps_v)/d(eps1) smaller",
+      "eps_v_psi0_at_5pct": 0.01112098026322761,
+      "eps_v_psi16_at_5pct": -0.006815179283905227,
+      "delta_eps_v": -0.01793615954713284,
+      "late_slope_psi0": 0.018547011281097498,
+      "late_slope_psi16": -0.7569437736350942,
+      "eps_lat_psi0": -0.019439509868386193,
+      "eps_lat_psi16": -0.028407589641952613
+    },
+    {
+      "case": "OCR_vs_NC",
+      "driver": "ctypes_iso_preload_then_CTC",
+      "verdict": "PASS",
+      "criteria": "E_sec(OCR=4)/E_sec(NC) at 0.1% > 1.2; qmax within 10%",
+      "OCR": 4.0,
+      "E_nc_0p1pct": 35879.821735186975,
+      "E_oc_0p1pct": 49542.67331277563,
+      "stiff_ratio": 1.3807948567422685,
+      "qmax_nc": 254.41882067468518,
+      "qmax_oc": 254.25185428832253,
+      "Eur_theory": 60000.0,
+      "E50_theory": 20000.0
+    },
+    {
+      "case": "cyclic_unload_reload",
+      "driver": "ctypes_CTC_cycle",
+      "verdict": "PASS",
+      "criteria": "E_unload/E_primary>1.5 and E_ur within [0.3,3]*Eur(sigma3)",
+      "E_primary": 34669.184812326486,
+      "E_unload_secant": 84795.80134429983,
+      "ratio_ur_primary": 2.4458550670666774,
+      "Eur_theory": 84821.40461907521,
+      "E50_theory": 28273.801539691736,
+      "qf": 507.8025527838909,
+      "q_peak1": 208.01510887395892
+    },
+    {
+      "case": "OpenSees_FE_single_element_CD",
+      "driver": "OpenSees.exe_nD_quad_PlaneStrain",
+      "verdict": "SKIP",
+      "analyze_done": true,
+      "n_q_samples": 20,
+      "q_last": -0.1161796929436444,
+      "reason": "OpenSees PlaneStrain single-quad cannot impose drained CTC (const sigma3) reliably: material IC + axial SP yields confined PS compression, not servoed CD; prior probes showed revertToStart clears IC and hydrostatic load path hits strength. Homologous verification retained via ctypes HS_* ntens=6 CTC (paper_validation).",
+      "alternative": "ctypes CTC in examples/hs_paper_validation/triaxial_ctypes_cd.py + this suite"
+    },
+    {
+      "case": "cantilever_mat_compare_hs",
+      "verdict": "SKIP",
+      "path": "D:\\102 振动分析\\09 opensees分析\\Geo2D\\examples\\cantilever_mat_compare\\hs\\build.txt",
+      "reason": "examples/cantilever_mat_compare/hs only has Geo2D GUI build.txt (staged excavate); no headless OpenSees Tcl/solver script in folder — cannot batch-run displacement benchmark."
+    },
+    {
+      "case": "seepage_QuadUP",
+      "verdict": "N/A",
+      "reason": "plugins docs: seepage/QuadUP not supported"
+    },
+    {
+      "case": "beam_pile_mixed",
+      "verdict": "N/A",
+      "reason": "plugins docs: beam/truss/pile mixed with HS nD not supported"
+    }
+  ]
+}

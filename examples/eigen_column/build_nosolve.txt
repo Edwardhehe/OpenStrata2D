@@ -1,0 +1,22 @@
+﻿# 土柱特征值金样（与 tests/test_tcl_mech_eigen.py continuum gold 等价）
+# E=30 MPa, ν=0.3, ρ=1800, H=10 m, W=2 m
+# 解析：平面应变侧限固定-自由杆 f1 = c/(4H), c=sqrt(Eoed/ρ), Eoed=E(1-ν)/((1+ν)(1-2ν)) ≈ 3.7447 Hz
+pixel 0.02
+log 土柱 2×10 m（特征值金样）
+tool Rect
+text 0,-10
+text 2,0
+tool Select
+box -0.5,-11 2.5,1
+faces
+expect-regions 1
+addmat soil elastic E=30e6 nu=0.3 rho=1800
+material 1,-5 soil
+bbox-supports
+window mesh
+faceat 1,-5
+meshface 0.5 quad soil
+lc 0.5
+mesh
+save
+log 土柱几何/材料/底固定+侧滚支座/四边形网格完成（分析类型在分析窗点选）

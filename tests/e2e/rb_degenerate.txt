@@ -1,0 +1,42 @@
+# 鲁棒性：零长度线、重叠重复线、非法输入
+pixel 0.02
+tool Rect
+text 0,-10
+text 20,0
+log 零长度线（同一点两次）
+tool Line
+text 5,-5
+text 5,-5
+esc
+log 重叠重复线：与顶边完全重合、与底边部分重叠
+tool Line
+text 0,0
+text 20,0
+text 5,-10
+text 15,-10
+esc
+tool Select
+box -1,-11 21,1
+bri
+tool Select
+box -1,-11 21,1
+faces
+expect-regions 1
+log 非法输入：负尺寸 / 文本 / 0 段播种 / 负偏置
+faceat 10,-5
+meshface -5 quad
+meshface abc quad
+tool Select
+click 10,0
+seed 0
+seed abc
+seed 4 - -2
+lc -1
+lc 0
+log 非法坐标文本
+tool Line
+text abc
+text 1,2,3
+esc
+save
+verify-reopen

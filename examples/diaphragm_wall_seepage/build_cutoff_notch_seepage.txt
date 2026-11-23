@@ -1,0 +1,37 @@
+# cantilever diaphragm wall + cutoff seepage (wall = air gap, toe underflow)
+# pit excav face pressure head=0; far-field total head=-2 m; soil k=8 m/d = 9.259259e-5 m/s
+pixel 0.04
+log draw excavated domain with wall notch (impermeable curtain)
+tool Polyline
+text 0,-6
+text 15,-6
+text 15,-12
+text 16,-12
+text 16,0
+text 40,0
+text 40,-20
+text 0,-20
+text 0,-6
+enter
+tool Select
+box -1,-21 41,1
+faces
+expect-regions 1
+addmat soil_k8 mc E=30e6 nu=0.30 rho=1900 c=20e3 phi=28 psi=0 k=9.259259e-5
+material 8,-12 soil_k8
+material 28,-8 soil_k8
+material 15.5,-16 soil_k8
+k0 soil_k8 auto
+bbox-supports
+window mesh
+faceat 20,-10
+meshface 0.7 quad soil
+log seep BC: pit excav pressure-head zero; retain total-head minus2
+addseepbc nodal_head box=0.05,-6.08,14.95,-5.92 value=0 head=pressure name=pit_excav group=seep
+addseepbc nodal_head box=16.05,-0.05,39.95,0.05 value=-2 head=total name=retain_wl group=seep
+addgravity
+lc 0.7
+mesh
+analysis seepage
+save
+log diaphragm-wall cutoff seepage ready

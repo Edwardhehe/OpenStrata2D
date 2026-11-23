@@ -1,0 +1,30 @@
+# 均质土坝稳态渗流（GUI 鼠标教程）
+# 坝高 12 m，坝顶宽 12 m，上下游坡约 1:1.5；上游总水头 10 m，下游渗流面
+pixel 0.04
+log 绘制均质土坝剖面（梯形）
+tool Polyline
+text 0,0
+text 50,0
+text 32,12
+text 18,12
+text 0,0
+enter
+tool Select
+box -1,-1 51,13
+faces
+expect-regions 1
+addmat dam_fill mc E=30e6 nu=0.3 rho=2000 c=15e3 phi=30 psi=0 k=1e-5
+material 25,4 dam_fill
+bbox-supports
+window mesh
+faceat 25,4
+meshface 1.0 quad dam
+log 渗流边界：上游节点水头 + 下游渗流面
+addseepbc nodal_head box=-0.3,-0.05,18.8,10.2 value=10 head=total name=上游水头 group=上游
+addseepbc seepage_face box=30.0,-0.15,50.3,5.0 name=下游渗流面 group=下游
+addgravity
+lc 1.0
+mesh
+analysis seepage
+save
+log 土坝渗流模型就绪（k=1e-5，上游 h=10 m，下游渗流面）

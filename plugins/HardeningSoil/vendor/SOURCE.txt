@@ -1,0 +1,5 @@
+Source: https://github.com/j-machacek/numgeo-hardening-soil-bricks
+Files: precision_.f90, compatibility_numgeo_.f90, numgeo_hardening_soil_MN_bricks_.f90
+License: BSD-3-Clause; see local LICENSE (upstream: numgeo / Machacek et al.)
+Synced for Geo2D HardeningSoil NDMaterial plugin (drainage static first).
+Do not edit vendor copies except to re-sync from upstream.

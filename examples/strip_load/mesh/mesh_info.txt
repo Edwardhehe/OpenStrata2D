@@ -1,0 +1,4 @@
+source=structured-graded
+nx=50 ny=50
+nnode=2601 nelem=2500
+h0=0.1 growth=1.12

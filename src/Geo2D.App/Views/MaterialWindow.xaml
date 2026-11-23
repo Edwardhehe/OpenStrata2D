@@ -1,0 +1,54 @@
+<Window x:Class="Geo2D.App.Views.MaterialWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Geo2D.App.Views"
+        Title="{DynamicResource Win.Material}" Width="420" MinWidth="380" MaxWidth="480" Height="420" ShowInTaskbar="False"
+        WindowStartupLocation="Manual">
+  <DockPanel Margin="8">
+    <StackPanel DockPanel.Dock="Right" Width="100" Margin="10,0,0,0">
+      <StackPanel.Resources>
+        <Style TargetType="Button">
+          <Setter Property="Margin" Value="0,0,0,6"/>
+          <Setter Property="Padding" Value="6,4"/>
+          <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+      </StackPanel.Resources>
+      <!-- 建立 + 小箭头：弹性 / 摩尔库伦 / HardeningSoil -->
+      <Grid Margin="0,0,0,6">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="22"/>
+        </Grid.ColumnDefinitions>
+        <Button x:Name="CreateBtn" Grid.Column="0" Content="{DynamicResource Mat.Create}"
+                Padding="4,4" Margin="0" Click="CreateMenu_OnClick"
+                HorizontalContentAlignment="Center"/>
+        <Button x:Name="CreateArrowBtn" Grid.Column="1" Content="▼" FontSize="8"
+                Padding="0,4" Margin="0" Click="CreateMenu_OnClick"
+                HorizontalContentAlignment="Center">
+          <Button.ContextMenu>
+            <ContextMenu x:Name="CreateMenu">
+              <MenuItem Header="{DynamicResource Mat.AddElastic}" Command="{Binding AddElasticMaterialCommand}"/>
+              <MenuItem Header="{DynamicResource Mat.AddMc}" Command="{Binding AddMcMaterialCommand}"/>
+              <MenuItem Header="{DynamicResource Mat.AddHs}" Command="{Binding AddHsMaterialCommand}"/>
+            </ContextMenu>
+          </Button.ContextMenu>
+        </Button>
+      </Grid>
+      <Button Content="{DynamicResource Prop.Edit}" Command="{Binding EditSelectedMaterialCommand}"/>
+      <Button Content="{DynamicResource Draw.Copy}" Command="{Binding CopyMaterialCommand}"/>
+      <Button Content="{DynamicResource Common.Delete}" Command="{Binding DeleteMaterialCommand}"/>
+</StackPanel>
+    <DockPanel>
+      <DataGrid ItemsSource="{Binding Materials}" SelectedItem="{Binding SelectedMaterial}"
+                AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                HeadersVisibility="Column" CanUserSortColumns="True"
+                MouseDoubleClick="MaterialsGrid_OnMouseDoubleClick">
+        <DataGrid.Columns>
+          <DataGridTextColumn views:Hdr.Key="Mat.Col.No" Binding="{Binding Id}" Width="40" IsReadOnly="True"/>
+          <DataGridTextColumn views:Hdr.Key="Common.Name" Binding="{Binding Name}" Width="1.2*" IsReadOnly="True"/>
+          <DataGridTextColumn views:Hdr.Key="Common.Type" Binding="{Binding Type}" Width="*" IsReadOnly="True"/>
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+  </DockPanel>
+</Window>

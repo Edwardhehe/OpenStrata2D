@@ -1,0 +1,14 @@
+{
+  "case": "OCR_vs_NC",
+  "driver": "ctypes_iso_preload_then_CTC",
+  "verdict": "PASS",
+  "criteria": "E_sec(OCR=4)/E_sec(NC) at 0.1% > 1.2; qmax within 10%",
+  "OCR": 4.0,
+  "E_nc_0p1pct": 35879.821735186975,
+  "E_oc_0p1pct": 49542.67331277563,
+  "stiff_ratio": 1.3807948567422685,
+  "qmax_nc": 254.41882067468518,
+  "qmax_oc": 254.25185428832253,
+  "Eur_theory": 60000.0,
+  "E50_theory": 20000.0
+}

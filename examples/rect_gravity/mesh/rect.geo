@@ -1,0 +1,21 @@
+// Rectangular soil body 20 m x 10 m (Phase 0 acceptance case)
+// Origin at bottom-left: (0, -10) .. (20, 0)  [y up, ground surface y=0]
+lc = 1.0;
+Point(1) = {0,  -10, 0, lc};
+Point(2) = {20, -10, 0, lc};
+Point(3) = {20,   0, 0, lc};
+Point(4) = {0,    0, 0, lc};
+Line(1) = {1, 2};
+Line(2) = {2, 3};
+Line(3) = {3, 4};
+Line(4) = {4, 1};
+Curve Loop(1) = {1, 2, 3, 4};
+Plane Surface(1) = {1};
+Physical Curve("bottom") = {1};
+Physical Curve("right")  = {2};
+Physical Curve("top")    = {3};
+Physical Curve("left")   = {4};
+Physical Surface("soil") = {1};
+Mesh.RecombineAll = 1;
+Mesh.Algorithm = 8;
+Mesh.ElementOrder = 1;

@@ -1,0 +1,318 @@
+<Window x:Class="Geo2D.App.Views.MaterialEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title}" Width="440" Height="480" MinWidth="380" MaxWidth="520" MinHeight="360" ResizeMode="CanResizeWithGrip"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolVis"/>
+    <Style TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,2,6,2"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="3,1"/>
+      <Setter Property="MinHeight" Value="22"/>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="2,1"/>
+      <Setter Property="MinHeight" Value="22"/>
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="Width" Value="100"/>
+    </Style>
+    <Style x:Key="GrayGroup" TargetType="GroupBox">
+      <Setter Property="Opacity" Value="0.55"/>
+      <Setter Property="IsEnabled" Value="False"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="Padding" Value="4"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="6">
+    <!-- 底栏：确认 / 取消 / 适用 -->
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+      <TextBlock Text="{Binding Error}" Foreground="#FFB00020" TextWrapping="Wrap" Margin="0,0,0,6"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="{DynamicResource Common.Ok}" Width="72" Margin="0,0,6,0" Padding="6,2"
+                IsDefault="True" Command="{Binding AcceptCommand}"/>
+        <Button Content="{DynamicResource Common.Cancel}" Width="72" Margin="0,0,6,0" Padding="6,2" IsCancel="True"/>
+        <Button Content="{DynamicResource Mat.Editor.Apply}" Width="72" Padding="6,2" Command="{Binding ApplyCommand}"/>
+      </StackPanel>
+    </StackPanel>
+
+    <!-- 顶栏：号 / 名称 / 颜色 / 模型类型 -->
+    <Border DockPanel.Dock="Top" BorderBrush="#FFB0B0B0" BorderThickness="1" Background="#FFF5F7FA"
+            Padding="6,4" Margin="0,0,0,4">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="56"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="1.4*"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="{DynamicResource Mat.Col.No}" FontWeight="SemiBold"/>
+        <TextBox Grid.Column="1" Text="{Binding NumberText, Mode=OneWay}" IsReadOnly="True" IsEnabled="False"/>
+        <TextBlock Grid.Column="2" Text="{DynamicResource Common.Name}" Margin="8,2,6,2" FontWeight="SemiBold"/>
+        <TextBox Grid.Column="3" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+        <TextBlock Grid.Column="4" Text="{DynamicResource Mat.Editor.Color}" Margin="8,2,6,2" FontWeight="SemiBold"/>
+        <Button Grid.Column="5" Width="36" Height="22" Padding="0" VerticalAlignment="Center"
+                Command="{Binding CycleColorCommand}" IsEnabled="{Binding CanEditColor}"
+                ToolTip="{DynamicResource Mat.Editor.Color.Tip}"
+                Background="{Binding ColorBrush}" BorderBrush="#FF666666" BorderThickness="1">
+          <!-- 自定义模板：色块直接铺满按钮，避免空 Border 零尺寸只露出系统浅灰底 -->
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Border Background="{TemplateBinding Background}"
+                      BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}"
+                      SnapsToDevicePixels="True"
+                      Opacity="{TemplateBinding Opacity}"/>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter Property="Opacity" Value="0.85"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter Property="Opacity" Value="0.92"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Button.Template>
+        </Button>
+        <TextBlock Grid.Column="6" Text="{DynamicResource Mat.Editor.ModelType}" Margin="8,2,6,2" FontWeight="SemiBold"/>
+        <ComboBox Grid.Column="7" ItemsSource="{Binding ModelTypes}" SelectedItem="{Binding SelectedModelType}"
+                  DisplayMemberPath="Label" IsEditable="False"/>
+      </Grid>
+    </Border>
+
+    <!-- 页签：仅一般 / 渗透性 -->
+    <TabControl>
+      <TabItem Header="{DynamicResource Mat.Editor.Tab.General}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="2">
+          <StackPanel Margin="2">
+            <!-- 本构 / 弹性与强度 -->
+            <GroupBox Header="{DynamicResource Mat.Editor.Grp.Constitutive}" Margin="0,0,0,4" Padding="4">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="100"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="100"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 弹性 E（非 HS） -->
+                <TextBlock Grid.Row="0" Text="E (kPa)">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsHs}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Modulus, UpdateSourceTrigger=PropertyChanged}">
+                  <TextBox.Style>
+                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsHs}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBox.Style>
+                </TextBox>
+
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="ν" Margin="8,2,6,2"/>
+                <TextBox Grid.Row="0" Grid.Column="3" Text="{Binding Poisson, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <TextBlock Grid.Row="1" Text="{DynamicResource Mat.RhoLabel}"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding UnitWeight, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="{DynamicResource Mat.Rho.Tip}"/>
+                <!-- 单元族仅在划分网格/属性处选用；材料对话框不展示，内部默认 quad -->
+
+                <!-- MC / HS 强度 c、φ、ψ -->
+                <TextBlock Grid.Row="2" Text="c (kPa)" Visibility="{Binding ShowMcStrength, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Cohesion, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding ShowMcStrength, Converter={StaticResource BoolVis}}"/>
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="φ (°)" Margin="8,2,6,2"
+                           Visibility="{Binding ShowMcStrength, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="2" Grid.Column="3" Text="{Binding Friction, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding ShowMcStrength, Converter={StaticResource BoolVis}}"/>
+
+                <TextBlock Grid.Row="3" Text="ψ (°)" Visibility="{Binding ShowMcStrength, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Dilation, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding ShowMcStrength, Converter={StaticResource BoolVis}}"
+                         ToolTip="{DynamicResource Mat.Psi.Tip}"/>
+
+                <!-- HS 参数 -->
+                <TextBlock Grid.Row="4" Text="E50 (kPa)" Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding E50, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBlock Grid.Row="4" Grid.Column="2" Text="Eoed (kPa)" Margin="8,2,6,2"
+                           Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="4" Grid.Column="3" Text="{Binding Eoed, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+
+                <TextBlock Grid.Row="5" Text="Eur (kPa)" Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Eur, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBlock Grid.Row="5" Grid.Column="2" Text="m" Margin="8,2,6,2"
+                           Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="5" Grid.Column="3" Text="{Binding MExp, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+
+                <TextBlock Grid.Row="6" Text="pref (kPa)" Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Pref, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBlock Grid.Row="6" Grid.Column="2" Text="Rf" Margin="8,2,6,2"
+                           Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="6" Grid.Column="3" Text="{Binding Rf, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+
+                <TextBlock Grid.Row="7" Text="Ei (kPa)" Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding Ei, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBlock Grid.Row="7" Grid.Column="2" Text="α (alpha)" Margin="8,2,6,2"
+                           Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="7" Grid.Column="3" Text="{Binding Alpha, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+
+                <TextBlock Grid.Row="8" Text="Hpp" Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding Hpp, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+                <!-- 小应变开关：默认不勾选 = 普通 HS（官方 G0=Gur_ref） -->
+                <CheckBox Grid.Row="8" Grid.Column="2" Grid.ColumnSpan="2"
+                          Margin="8,2,0,2" VerticalAlignment="Center"
+                          Content="{DynamicResource Mat.Editor.UseSmallStrain}"
+                          ToolTip="{DynamicResource Mat.Editor.UseSmallStrain.Tip}"
+                          IsChecked="{Binding UseSmallStrain}"
+                          Visibility="{Binding IsHs, Converter={StaticResource BoolVis}}"/>
+
+                <TextBlock Grid.Row="9" Text="γ0.7"
+                           Visibility="{Binding ShowHsSmallStrain, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding Gamma07, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding ShowHsSmallStrain, Converter={StaticResource BoolVis}}"/>
+                <TextBlock Grid.Row="9" Grid.Column="2" Text="G0 (kPa)" Margin="8,2,6,2"
+                           Visibility="{Binding ShowHsSmallStrain, Converter={StaticResource BoolVis}}"/>
+                <TextBox Grid.Row="9" Grid.Column="3" Text="{Binding G0, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding ShowHsSmallStrain, Converter={StaticResource BoolVis}}"/>
+
+                <TextBlock Grid.Row="10" Text="{DynamicResource Common.Notes}"/>
+                <TextBox Grid.Row="10" Grid.Column="1" Grid.ColumnSpan="3"
+                         Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"/>
+              </Grid>
+            </GroupBox>
+
+            <!-- 初始应力 -->
+            <GroupBox Header="{DynamicResource Mat.Editor.Grp.InitStress}" Margin="0,0,0,4" Padding="4">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="100"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding K0Label}"/>
+                  <TextBox Grid.Column="1" Text="{Binding K0, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="{Binding K0ToolTip}"/>
+                </Grid>
+                <TextBlock Margin="100,2,0,0" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
+                           Text="{Binding K0FormulaHint}"/>
+              </StackPanel>
+            </GroupBox>
+
+            <!-- 热学（灰显） -->
+            <GroupBox Header="{DynamicResource Mat.Editor.Grp.Thermal}" Style="{StaticResource GrayGroup}"
+                      ToolTip="{DynamicResource Mat.Editor.Unsupported}">
+              <Grid IsEnabled="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="100"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{DynamicResource Mat.Editor.ThermalAlpha}"/>
+                <TextBox Grid.Column="1" Text="{Binding ThermalAlpha}"/>
+              </Grid>
+            </GroupBox>
+
+            <!-- 阻尼（灰显） -->
+            <GroupBox Header="{DynamicResource Mat.Editor.Grp.Damping}" Style="{StaticResource GrayGroup}"
+                      ToolTip="{DynamicResource Mat.Editor.Unsupported}">
+              <Grid IsEnabled="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="100"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="100"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{DynamicResource Mat.Editor.DampAlpha}"/>
+                <TextBox Grid.Column="1" Text="{Binding DampingAlpha}"/>
+                <TextBlock Grid.Column="2" Text="{DynamicResource Mat.Editor.DampBeta}" Margin="8,2,6,2"/>
+                <TextBox Grid.Column="3" Text="{Binding DampingBeta}"/>
+              </Grid>
+            </GroupBox>
+
+            <!-- MC 安全结果（灰显） -->
+            <GroupBox Header="{DynamicResource Mat.Editor.Grp.McSafety}" Style="{StaticResource GrayGroup}"
+                      ToolTip="{DynamicResource Mat.Editor.Unsupported}">
+              <Grid IsEnabled="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="100"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="100"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{DynamicResource Mat.Editor.SafetyC}"/>
+                <TextBox Grid.Column="1" Text="{Binding McSafetyC}"/>
+                <TextBlock Grid.Column="2" Text="{DynamicResource Mat.Editor.SafetyPhi}" Margin="8,2,6,2"/>
+                <TextBox Grid.Column="3" Text="{Binding McSafetyPhi}"/>
+              </Grid>
+            </GroupBox>
+
+            <TextBlock Margin="0,2,0,0" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
+                       Text="{DynamicResource Mat.Editor.Hint}"/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="{DynamicResource Mat.Editor.Tab.Perm}">
+        <StackPanel Margin="6">
+          <GroupBox Header="{DynamicResource Mat.Editor.Grp.PermIso}" Margin="0,0,0,4" Padding="4">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="{DynamicResource Mat.KLabel}"/>
+              <TextBox Grid.Column="1" Text="{Binding Permeability, UpdateSourceTrigger=PropertyChanged}"
+                       ToolTip="{DynamicResource Mat.K.Tip}"/>
+            </Grid>
+          </GroupBox>
+          <GroupBox Header="{DynamicResource Mat.Editor.Grp.PermAniso}" Style="{StaticResource GrayGroup}"
+                    ToolTip="{DynamicResource Mat.Editor.Unsupported}">
+            <Grid IsEnabled="False">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="kx (m/s)"/>
+              <TextBox Grid.Column="1" Text="{Binding PermKx}"/>
+              <TextBlock Grid.Column="2" Text="ky (m/s)" Margin="8,2,6,2"/>
+              <TextBox Grid.Column="3" Text="{Binding PermKy}"/>
+            </Grid>
+          </GroupBox>
+        </StackPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

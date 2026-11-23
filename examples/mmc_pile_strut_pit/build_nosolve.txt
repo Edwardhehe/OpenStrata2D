@@ -1,0 +1,83 @@
+# MMC 排桩+内支撑基坑 GUI 演示
+# 注意：支撑线在 faces/材料之后再画，避免切割出无 mesh_group 的细缝面域（开挖后虚假大沉降）
+pixel 0.05
+log 开挖分层 + 墙线（支撑线后补）
+tool Rect
+text 0,-16
+text 20,0
+tool Line
+text 0,-2
+text 5,-2
+text 0,-4
+text 5,-4
+text 0,-6
+text 20,-6
+text 5,0
+text 5,-10
+tool Select
+box -1,-17 21,1
+bri
+tool Select
+box -1,-17 21,1
+faces
+expect-regions 5
+addmat soil mc E=30e6 nu=0.3 rho=1800 c=200e3 phi=28 psi=0
+addmat base mc E=60e6 nu=0.3 rho=2000 c=200e3 phi=32 psi=0
+material 2.5,-1 soil
+material 2.5,-3 soil
+material 2.5,-5 soil
+material 12,-3 soil
+material 10,-11 base
+bbox-supports
+window mesh
+faceat 2.5,-1
+meshface 0.8 quad exc1
+faceat 2.5,-3
+meshface 0.8 quad exc2
+faceat 2.5,-5
+meshface 0.8 quad exc3
+faceat 12,-3
+meshface 0.8 quad retained
+faceat 10,-11
+meshface 1.0 quad bottom
+# 支撑线：faces 之后添加，不参与面域切割
+tool Line
+text 0,-1
+text 5,-1
+window struct
+tool Select
+click 5,-1
+ctrlclick 5,-3
+ctrlclick 5,-5
+ctrlclick 5,-8
+struct wall 围护墙 free free
+expect-structs 1
+tpl strut0 from=strut pre=0
+tool Select
+click 2.5,-1
+struct strut0 内支撑 pin free
+expect-structs 2
+addgravity
+addcase 超载
+addload edge_pressure at=12,0 q1=20e3 case=2 name=surcharge
+lc 1.0
+mesh
+initstress none
+analysis staged
+addstage 初始
+addstage 围护+超载
+stageitem act struct 1
+stageitem act case 2
+addstage 开挖2m
+stageitem deact group exc1
+addstage 激活内支撑
+stageitem act struct 2
+addstage 开挖4m
+stageitem deact group exc2
+addstage 开挖6m
+stageitem deact group exc3
+expect-stages 6
+window stage
+save
+log MMC 排桩内支撑模型已建立
+window stage

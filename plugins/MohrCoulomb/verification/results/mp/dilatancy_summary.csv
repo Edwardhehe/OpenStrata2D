@@ -1,0 +1,4 @@
+metric,psi0,psi30,delta_psi30_minus_psi0,note
+face_tr_eps_p,-1.9402553638e-19,9.3811978465e-04,9.3811978465e-04,face return-map plastic vol
+1d_sxx_end_kPa,-1138.461538,-1138.461538,0.000000,1D compression lateral stress (more compressive = more negative)
+1d_sxx_at_yield_kPa,0.000000,0.000000,0.000000,lateral at first yield

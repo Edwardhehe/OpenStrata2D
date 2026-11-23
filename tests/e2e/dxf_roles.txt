@@ -1,0 +1,9 @@
+# DXF 图层用途导入（--dxf：SOIL 闭合多段线 → 土体区域，WATER 线 → 水位）后补约束/自重并求解
+expect-regions 1
+bbox-supports
+addgravity
+lc 1.0
+mesh
+solve
+expect-log 水位 y = -3
+expect-log [result]

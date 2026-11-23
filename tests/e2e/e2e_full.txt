@@ -1,0 +1,62 @@
+# 端到端：DXF 线 → 交点打断 → 生成面（含圆孔/半圆小面）→ 材料（弹性）→ 包围盒约束
+# → 网格窗口（面尺寸/单元类型混合/播种/嵌入/质量）→ 结构窗口（桩析取、撤销重做、重剖后保持）
+# → 工况/荷载/组合 → 存盘重开 → 求解（全部工况）
+pixel 0.02
+log DXF 导入后整理
+tool Select
+box -1,-16 31,2
+bri
+tool Select
+box -1,-16 31,2
+faces
+expect-regions 5
+addmat soft elastic E=20e6 nu=0.3 rho=1800
+addmat stiff elastic E=60e6 nu=0.3 rho=2000
+material 3,-3 soft
+material 15,-10 stiff
+material 22,-10 soft
+material 5,-14.5 soft
+bbox-supports
+window mesh
+log 网格窗口：上层四边形 0.8，下层三角形 1.0（混合）
+faceat 3,-3
+meshface 0.8 quad upper
+faceat 15,-10
+meshface 1.0 tri lower
+log 桩线播种 + 嵌入
+tool Select
+click 8,-3
+ctrlclick 8,-8
+seed 16
+embed
+lc 1.0
+mesh
+quality
+expect-nodes 200 min
+window struct
+log 结构窗口：析取桩（底端铰接）、撤销/重做
+tool Select
+click 8,-3
+ctrlclick 8,-8
+struct pile - - pin
+expect-structs 1
+undo
+expect-structs 0
+redo
+expect-structs 1
+log 工况 / 荷载 / 组合
+addgravity
+addcase 地表超载
+addload edge_pressure at=3,0 q1=50e3 case=2 name=surcharge
+addload point_force atp=8,0 fx=20e3 fy=0 case=2 name=pile_head
+addcombo C1*1.0 + C2*1.5
+allcases on
+log 重剖（尺寸 0.7）后结构构件保持
+lc 0.7
+mesh
+expect-structs 1
+save
+verify-reopen
+solve
+expect-log [result]
+window post

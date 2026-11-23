@@ -1,0 +1,13 @@
+{
+  "case": "cyclic_unload_reload",
+  "driver": "ctypes_CTC_cycle",
+  "verdict": "PASS",
+  "criteria": "E_unload/E_primary>1.5 and E_ur within [0.3,3]*Eur(sigma3)",
+  "E_primary": 34669.184812326486,
+  "E_unload_secant": 84795.80134429983,
+  "ratio_ur_primary": 2.4458550670666774,
+  "Eur_theory": 84821.40461907521,
+  "E50_theory": 28273.801539691736,
+  "qf": 507.8025527838909,
+  "q_peak1": 208.01510887395892
+}

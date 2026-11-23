@@ -1,0 +1,7 @@
+﻿smoke/_e2e_*/
+smoke/__pycache__/
+python/__pycache__/
+build/*
+!build/windows/
+build/windows/*
+!build/windows/HardeningSoil.dll

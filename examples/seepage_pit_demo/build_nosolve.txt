@@ -1,0 +1,45 @@
+# 基坑稳态渗流演示：对称坑 + 透水层，GUI 设渗流阶段组并求解
+pixel 0.025
+log 建矩形地层
+tool Rect
+text 0,-18
+text 36,0
+tool Line
+text 0,-6
+text 36,-6
+text 0,-12
+text 36,-12
+tool Select
+box -1,-19 37,1
+bri
+tool Select
+box -1,-19 37,1
+faces
+expect-regions 3
+addmat clay mc E=18e6 nu=0.35 rho=1900 c=25e3 phi=22 psi=0 k=5e-8
+addmat sand mc E=35e6 nu=0.30 rho=2000 c=1e3 phi=32 psi=0 k=2e-4
+addmat rock mc E=80e6 nu=0.28 rho=2200 c=80e3 phi=35 psi=0 k=1e-6
+material 18,-3 clay
+material 18,-9 sand
+material 18,-15 rock
+k0 clay auto
+k0 sand auto
+k0 rock 0.5
+bbox-supports
+window mesh
+faceat 18,-3
+meshface 0.9 quad top
+faceat 18,-9
+meshface 1.0 quad mid
+faceat 18,-15
+meshface 1.2 quad base
+addgravity
+lc 1.0
+mesh
+# 全局水位 -2；渗流阶段由 GUI 阶段组定义
+initstress k0
+analysis staged
+addstage 初始水位 water=-2 seepage=1 steps=5
+expect-stages 1
+save
+log 渗流演示模型就绪

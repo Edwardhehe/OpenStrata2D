@@ -1,0 +1,32 @@
+﻿# 第 3 步③ 线生成面验收：只画线 → 框选 → 生成面 → 赋材料 → 包围盒约束 → 剖分求解
+# 两层水平土 20 x 10，分层线 y=-5；上层 E=30MPa ρ=1800，下层 E=60MPa ρ=2000（理论 13.9676 mm）
+pixel 0.02
+tool Rect
+text 0,-10
+text 20,0
+tool Line
+text 0,-5
+text 20,-5
+log 加一条悬挂线（应在命令行报告未闭合）
+text 5,-2
+text 8,-2
+tool Select
+box -1,-11 21,1
+faces
+expect-regions 2
+undo
+expect-regions 0
+redo
+expect-regions 2
+log 删除悬挂线
+tool Select
+click 6.5,-2
+delete
+addmat upper elastic E=30e6 nu=0.3 rho=1800
+addmat lower elastic E=60e6 nu=0.3 rho=2000
+material 10,-2 upper
+material 10,-8 lower
+expect-soil
+bbox-supports
+save
+verify-reopen

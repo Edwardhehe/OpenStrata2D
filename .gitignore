@@ -1,0 +1,191 @@
+# ---- Python 环境 / 缓存
+.venv/
+__pycache__/
+*.pyc
+
+# ---- .NET 构建产物 / IDE
+src/**/bin/
+src/**/obj/
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+TestResults/
+
+# ---- 可重新生成的大型产物
+*.vtu
+*.msh
+mesh/entity_map.json
+results/*
+!results/.gitkeep
+mesh/*
+!mesh/.gitkeep
+!examples/**/mesh/*.geo
+!examples/**/mesh/mesh_info.txt
+
+# examples：保留对标用的小文件（md/png/csv/txt），算例生成的 vtu/msh 不入库
+examples/*/results/*.vtu
+
+# ---- 测试工程（由 GUI/命令行生成）
+projects/
+
+# ---- 安装包构建产物（体积大，不入库）
+artifacts/
+dist/
+*.Setup.exe
+
+# HardeningSoil plugin build intermediates (keep HardeningSoil.dll)
+plugins/HardeningSoil/build/*
+!plugins/HardeningSoil/build/windows/
+plugins/HardeningSoil/build/windows/*
+!plugins/HardeningSoil/build/windows/HardeningSoil.dll
+plugins/HardeningSoil/**/*.mod
+plugins/HardeningSoil/**/*.o
+plugins/HardeningSoil/**/*.obj
+
+
+third_party/
+plugins/HardeningSoil/opensees_inc/
+
+
+# ---- Agent one-shot temps / local backups (do not commit)
+_agent_*/
+_agent_*
+_tmp/
+_tmp_*/
+_tmp_*
+_today_review/
+_test_out_build/
+_patch/
+_patch_*.py
+_fix_*.py
+_srm_*.txt
+_repo_short.txt
+/_*.py
+/_*.txt
+*.bak
+# Generated solver script copies (canonical: src/Geo2D.App/Scripts/)
+scripts/geo2d_model.py
+examples/**/scripts/geo2d_model.py
+examples/**/scripts/tcl_mech/
+tests/**/scripts/geo2d_model.py
+tests/**/scripts/tcl_mech/
+_chk_*.py
+_scan_*.py
+_scan_*.txt
+
+# ---- 求解器 / OpenSees 输出（勿入库）
+*.out
+
+# ---- 本地助手笔记
+.workbuddy/
+
+# ---- 理论端到端求解日志含本机路径（脚本与 REPORT.md 仍跟踪）
+tests/tcl_theory_e2e/**/opensees.log
+
+# ---- docs：演示视频与临时日志（保留报告 md、审计截图与正式文档）
+docs/demo-video/
+docs/**/*.mp4
+docs/**/*.mov
+docs/**/*.avi
+docs/**/*.webm
+docs/**/*.mkv
+docs/today-gui-verify/*.log
+docs/today-gui-verify/unit-stage-test.txt
+docs/today-gui-verify/*smoke*.log
+
+# ---- tests：跑测副本目录与运行日志（保留正式测试脚本 tests/*.py、e2e、draw_*.txt）
+tests/_*/
+tests/_*.txt
+
+# ---- examples：运行输出目录与控制台日志（保留 README / run.py 等正式源码）
+examples/**/out/
+examples/**/out_*/
+examples/**/*_run*.log
+examples/**/out_run*.log
+
+# ---- geo2d_model.py 生成副本（正式源在 src/Geo2D.App/Scripts/）
+**/scripts/geo2d_model.py
+**/geo2d_model.py
+!src/**/geo2d_model.py
+
+# ---- _chk / _scan 临时脚本与目录
+_chk/
+_chk_*/
+_scan/
+_scan_*/
+
+# ---- agent / scripts 一次性临时脚本
+scripts/_*.py
+
+# ---- examples：算例生成 mesh/results（保留 .geo / mesh_info.txt）
+examples/**/results/
+examples/**/mesh/entity_map.json
+!examples/**/mesh/*.geo
+!examples/**/mesh/mesh_info.txt
+
+# ---- 插件/调试一次性脚本
+**/_debug_*.py
+
+# CHM build staging
+docs/_chm_build/
+
+# ---- 工程数据库与本地状态（勿入库；用户本地保留）
+project.db
+**/project.db
+!schema/
+
+# ---- examples：探测/探针临时目录与 VTU/PVD/JSON 结果
+examples/**/_*/
+examples/**/_*/**
+examples/**/*.pvd
+examples/**/post.json
+examples/**/result.json
+examples/**/run.log
+examples/**/run_info.txt
+examples/**/history.csv
+examples/**/PASS
+examples/**/FAIL
+examples/**/compare.json
+# 对标图/文若需入库可强制 add -f；默认随 results/ 忽略
+examples/**/theory_vs_fe*
+examples/**/postprocess_*.png
+examples/**/preprocess_*.png
+
+# ---- examples mesh：除 .geo / mesh_info 外一律忽略
+examples/**/mesh/*
+!examples/**/mesh/
+!examples/**/mesh/*.geo
+!examples/**/mesh/mesh_info.txt
+!examples/**/mesh/.gitkeep
+
+
+# ---- 插件构建产物（保留构建脚本与已编译的 MohrCoulomb.dll）
+plugins/MohrCoulomb/build/**/*.dll
+!plugins/MohrCoulomb/build/windows/MohrCoulomb.dll
+plugins/MohrCoulomb/build/**/*.obj
+plugins/MohrCoulomb/build/**/*.o
+plugins/MohrCoulomb/build/**/*.mod
+plugins/MohrCoulomb/build/**/*.exe
+plugins/MohrCoulomb/build/**/*.pdb
+plugins/MohrCoulomb/build/**/*.exp
+plugins/MohrCoulomb/build/**/*.lib
+
+# ---- 证书 / 签名材料（防御性，勿入库）
+*.pfx
+*.snk
+*.cer
+*.p12
+*.pem
+*.key
+
+# ---- 本地助手约定（含本机路径，不进公开仓库）
+.cursor/
+AGENTS.md
+
+# ---- 跑测日志（保留报告、脚本与截图）
+docs/tcl-intent-audit/audit_run.log
+plugins/**/verification/logs/
+plugins/**/verification/**/*.log

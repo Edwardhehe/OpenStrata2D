@@ -1,0 +1,10 @@
+# 鲁棒性：只有开口线（无闭合面）时剖分/求解
+pixel 0.02
+tool Line
+text 0,0
+text 10,0
+text 10,-5
+esc
+save
+mesh
+solve

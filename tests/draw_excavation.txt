@@ -1,0 +1,56 @@
+# 第 3 步交互验收：脚本驱动 DrawingController 画基坑轮廓并整理（坐标单位 m）
+# 土体 40 x 20；分层线 y=-6（两端伸出框外）、y=-12（x 0~30，之后延伸到右边界）
+# 桩线 x=10（0 ~ -15）；坑底 y=-8（x 10~25）；坑右侧圆弧（25,-8）→（32,0）
+pixel 0.02
+log 画外框矩形
+tool Rect
+text 0,-20
+text 40,0
+log 画两条分层线
+tool Line
+text -5,-6
+text 45,-6
+text 0,-12
+text @30,0
+log 画桩线（多段线，回车结束）
+tool Polyline
+text 10,0
+text @15<270
+enter
+log 画坑底线（捕捉桩线上的点 10,-8 用键盘输入）
+tool Line
+text 10,-8
+text 25,-8
+log 画坑右侧三点圆弧（起点捕捉坑底端点）
+tool Arc3P
+click 25.05,-8.03
+text 29.5,-3.6
+text 32,0
+expect-lines 9
+log 延伸：下分层线延伸到右边界
+tool Extend
+click 29.9,-12
+log 修剪：分层线伸出框外部分、坑口段地表线、坑内分层线
+tool Trim
+click -2.5,-6
+click 42.5,-6
+click 20,0
+click 15,-6
+log 打断：底边在 x=20 处打断
+tool Break
+click 20,-20
+log 全选并在交点处打断
+tool Select
+box -10,-25 50,5
+bri
+log 撤销 / 重做 一次
+undo
+redo
+save
+verify-reopen
+log 选中桩线各段（高亮），切到直线工具并把光标停在坑底端点附近（显示捕捉标记）
+tool Select
+click 10,-3
+ctrlclick 10,-10
+tool Line
+move 25.04,-7.97

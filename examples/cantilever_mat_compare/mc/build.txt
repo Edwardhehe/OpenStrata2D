@@ -1,0 +1,71 @@
+# 悬臂桩开挖施工阶段 — MohrCoulomb（真 MC DLL）
+# 挖深5m；桩D=1@1.5m；嵌固8m；上3m粉质黏土+下20m砂
+pixel 0.04
+log 统一几何：挖深5m，桩D=1.0@1.5m，嵌固8m，上3m粉质黏土+下20m砂
+tool Rect
+text 0,-23
+text 36,0
+tool Line
+text 0,-3
+text 36,-3
+text 0,-5
+text 10,-5
+text 0,-13
+text 36,-13
+text 10,0
+text 10,-13
+tool Select
+box -1,-24 37,1
+bri
+tool Select
+box -1,-24 37,1
+faces
+expect-regions 6
+addmat clay mc E=18e6 nu=0.32 rho=1850 c=25e3 phi=22 psi=0
+addmat sand mc E=35e6 nu=0.30 rho=1900 c=1e3 phi=32 psi=2
+material 5,-1.5 clay
+material 22,-1.5 clay
+material 5,-4 sand
+material 5,-9 sand
+material 22,-8 sand
+material 18,-18 sand
+k0 clay auto
+k0 sand auto
+bbox-supports
+window mesh
+faceat 5,-1.5
+meshface 0.7 quad exc_clay
+faceat 5,-4
+meshface 0.7 quad exc_sand
+faceat 5,-9
+meshface 0.9 quad left_embed
+faceat 22,-1.5
+meshface 0.9 quad right_clay
+faceat 22,-8
+meshface 1.0 quad right_sand
+faceat 18,-18
+meshface 1.4 quad bottom
+window struct
+tpl 悬臂桩-1m@1.5m from=pile type=pile element=beam d=1.0 s=1.5 e=30e9
+tool Select
+click 10,-1.5
+ctrlclick 10,-4
+ctrlclick 10,-9
+struct 悬臂桩-1m@1.5m 围护桩 free free
+expect-structs 1
+log 等效截面：A=πD²/(4s)=0.5236 m²/m，I=πD⁴/(64s)=0.03272 m⁴/m，E=30GPa
+addgravity
+lc 1.0
+mesh
+initstress k0
+analysis staged
+addstage 初始地应力
+addstage 施工支护桩
+stageitem act struct 1
+addstage 开挖5m
+stageitem deact group exc_clay
+stageitem deact group exc_sand
+expect-stages 3
+window stage
+save
+log 悬臂桩施工阶段模型就绪（本构见脚本材料段）

@@ -1,0 +1,22 @@
+# 批次 C/D/E：工作步、kPa 材料、Change Property、MohrCoulomb。不删除既有脚本。
+pixel 0.02
+tool Rect
+text 0,0
+text 12,6
+tool Select
+box -1,-1 13,7
+faces
+expect-regions 1
+expect-soil-fail
+addmat fill mc E=10e6 nu=0.3 rho=1800 c=20e3 phi=25 psi=0
+addmat hard mc E=40e6 nu=0.3 rho=2000 c=50e3 phi=32 psi=0
+faceat 6,3
+assignmat fill
+expect-soil
+addstage 初始
+addstage 换填
+changemat 1 hard
+expect-changemat 1
+expect-analysis staged
+worktab 4
+save

@@ -1,0 +1,92 @@
+{
+  "oedometer_schanz1999_m065_OpenSees_FE": {
+    "err_unload_vs_Mur_mid": 0.23324711916618948,
+    "err_virgin_tail_vs_Eoed": 0.2918066645814984,
+    "err_sigma_B": 1.7533203606911723,
+    "FE_unload_secant": 44826.45618944307,
+    "Mur_mid_unload": 58462.71635875205,
+    "verdict": "PARTIAL",
+    "note": "卸载 vs Mur ~23%（与 docs/hs-oedometer case_D m>0 同类）；m=0 对照证明 Mur 核正确"
+  },
+  "oedometer_schanz1999_m0_OpenSees_FE": {
+    "err_unload_vs_Mur_mid": 3.75e-10,
+    "err_virgin_tail_vs_Eoed": 0.10453431899916768,
+    "err_sigma_B": 2.95e-09,
+    "FE_unload_secant": 66666.6666416667,
+    "Mur_mid_unload": 66666.66666666667,
+    "verdict": "PASS",
+    "note": "卸载/再加载割线 vs Mur ~0；σ_B ~0"
+  },
+  "triaxial_schanz1999_cd300_ctypes_CTC": {
+    "driver": "ctypes_HS_Create_ntens6_CTC",
+    "dll": "D:\\102 振动分析\\09 opensees分析\\Geo2D\\plugins\\HardeningSoil\\build\\windows\\HardeningSoil.dll",
+    "version": "HardeningSoil/0.3.0-opensees-ndmaterial (numgeo HS-MN-Bricks)",
+    "sigma3": 300.0,
+    "qf_theory": 761.5157565293018,
+    "E50_theory": 40820.665167936684,
+    "qmax_fe": 762.5330515418837,
+    "err_qf": 0.001335881764572106,
+    "E50_fe": 45857.28746704651,
+    "eps50_fe": 0.008303105117987347,
+    "err_E50": 0.12338413101278736,
+    "n_points": 100,
+    "point_errs": [
+      {
+        "eps1": 0.01,
+        "q_fe": 421.93721807378387,
+        "q_hyperbola": 395.38034459566484,
+        "rel_err": 0.06716791525202746
+      },
+      {
+        "eps1": 0.02,
+        "q_fe": 576.7976471419884,
+        "q_hyperbola": 538.929052761365,
+        "rel_err": 0.0702663814218072
+      },
+      {
+        "eps1": 0.05,
+        "q_fe": 728.0989169547942,
+        "q_hyperbola": 689.0256526883825,
+        "rel_err": 0.056707996449709676
+      }
+    ],
+    "verdict": "PASS",
+    "criteria": "err_qf<5%, err_E50<25%, point |err|<30% at 1/2/5%"
+  },
+  "triaxial_benz_dense_cd300_ctypes_CTC": {
+    "driver": "ctypes_HS_Create_ntens6_CTC",
+    "dll": "D:\\102 振动分析\\09 opensees分析\\Geo2D\\plugins\\HardeningSoil\\build\\windows\\HardeningSoil.dll",
+    "version": "HardeningSoil/0.3.0-opensees-ndmaterial (numgeo HS-MN-Bricks)",
+    "sigma3": 300.0,
+    "qf_theory": 1213.8535642737984,
+    "E50_theory": 54873.317871967236,
+    "qmax_fe": 1238.7058060302684,
+    "err_qf": 0.020473838433170584,
+    "E50_fe": 64594.61795795678,
+    "eps50_fe": 0.00939593423297177,
+    "err_E50": 0.17715896291657995,
+    "n_points": 80,
+    "point_errs": [
+      {
+        "eps1": 0.01,
+        "q_fe": 629.8153093890359,
+        "q_hyperbola": 573.4770414478438,
+        "rel_err": 0.09823979666030948
+      },
+      {
+        "eps1": 0.02,
+        "q_fe": 892.0001073870512,
+        "q_hyperbola": 804.7676658033544,
+        "rel_err": 0.10839456564972404
+      },
+      {
+        "eps1": 0.05,
+        "q_fe": 1171.0218508758264,
+        "q_hyperbola": 1061.6815015155612,
+        "rel_err": 0.10298790098930873
+      }
+    ],
+    "verdict": "PASS",
+    "criteria": "err_qf<5%, err_E50<25%, point |err|<30% at 1/2/5%"
+  }
+}

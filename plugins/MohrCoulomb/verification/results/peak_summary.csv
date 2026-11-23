@@ -1,0 +1,7 @@
+﻿case,theory_kPa,numerical_kPa,rel_err_pct
+elastic_ps,0,0,PASS_max_abs_err_0
+uniaxial_qu,69.282032,69.282032,0.000000
+triax_cd_qf,269.282032,269.282032,0.000000
+ps_mp_cd_qf,269.282032,269.282032,0.000000
+pure_shear_tau,67.320508,67.315385,-0.007611
+ps_fe_cd_qf,269.282032,268.681319,-0.223080

@@ -1,0 +1,662 @@
+{
+  "g": 9.81,
+  "materials": [
+    {
+      "id": 1,
+      "name": "soil_mmc",
+      "type": "MohrCoulomb",
+      "E": 30000000.0,
+      "nu": 0.3,
+      "rho": 1800.0,
+      "c": 20000.0,
+      "phi": 28.0,
+      "psi": 0.0,
+      "k0": null
+    },
+    {
+      "id": 2,
+      "name": "base_mmc",
+      "type": "MohrCoulomb",
+      "E": 60000000.0,
+      "nu": 0.3,
+      "rho": 2000.0,
+      "c": 50000.0,
+      "phi": 32.0,
+      "psi": 0.0,
+      "k0": null
+    }
+  ],
+  "regions": [
+    {
+      "id": 1,
+      "name": "exc1",
+      "outer": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": "exc1"
+    },
+    {
+      "id": 2,
+      "name": "exc2",
+      "outer": [
+        5,
+        6,
+        1,
+        7
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": "exc2"
+    },
+    {
+      "id": 3,
+      "name": "exc3",
+      "outer": [
+        8,
+        9,
+        5,
+        10
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": "exc3"
+    },
+    {
+      "id": 4,
+      "name": "right",
+      "outer": [
+        11,
+        12,
+        13,
+        2,
+        6,
+        9
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    },
+    {
+      "id": 5,
+      "name": "bottom",
+      "outer": [
+        14,
+        15,
+        11,
+        8,
+        16
+      ],
+      "holes": [],
+      "material_id": 2,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    }
+  ],
+  "boundaries": [],
+  "loads": [
+    {
+      "id": 1,
+      "name": "gravity",
+      "type": "gravity",
+      "case_id": 1,
+      "target": "*",
+      "gx": null,
+      "gy": -9.81,
+      "q1": null,
+      "q2": null,
+      "direction": "normal",
+      "dx": null,
+      "dy": null,
+      "fx": null,
+      "fy": null,
+      "kh": null,
+      "kv": null,
+      "water_y": null,
+      "gamma_w": null,
+      "mz": null
+    },
+    {
+      "id": 2,
+      "name": "surcharge",
+      "type": "edge_pressure",
+      "case_id": 2,
+      "target": "E13",
+      "gx": null,
+      "gy": null,
+      "q1": 20000.0,
+      "q2": null,
+      "direction": "normal",
+      "dx": null,
+      "dy": null,
+      "fx": null,
+      "fy": null,
+      "kh": null,
+      "kv": null,
+      "water_y": null,
+      "gamma_w": null,
+      "mz": null
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "name": "base",
+      "target": "BOX",
+      "type": "fixed",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": [
+        -1,
+        -16.001,
+        21,
+        -15.999
+      ]
+    },
+    {
+      "id": 2,
+      "name": "left",
+      "target": "BOX",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": [
+        -0.001,
+        -17,
+        0.001,
+        1
+      ]
+    },
+    {
+      "id": 3,
+      "name": "right",
+      "target": "BOX",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": [
+        19.999,
+        -17,
+        20.001,
+        1
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "name": "g",
+      "stage": 1
+    },
+    {
+      "id": 2,
+      "name": "sur",
+      "stage": 1
+    }
+  ],
+  "combos": [],
+  "solve_target": "all",
+  "mesh": {
+    "lc": 1.0,
+    "nx": null,
+    "ny": null,
+    "element_type": "quad"
+  },
+  "points": [
+    {
+      "id": 1,
+      "x": 0,
+      "y": -2
+    },
+    {
+      "id": 2,
+      "x": 5,
+      "y": -2
+    },
+    {
+      "id": 3,
+      "x": 5,
+      "y": 0
+    },
+    {
+      "id": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 5,
+      "x": 0,
+      "y": -4
+    },
+    {
+      "id": 6,
+      "x": 5,
+      "y": -4
+    },
+    {
+      "id": 7,
+      "x": 0,
+      "y": -6
+    },
+    {
+      "id": 8,
+      "x": 5,
+      "y": -6
+    },
+    {
+      "id": 9,
+      "x": 20,
+      "y": -6
+    },
+    {
+      "id": 10,
+      "x": 20,
+      "y": 0
+    },
+    {
+      "id": 11,
+      "x": 0,
+      "y": -16
+    },
+    {
+      "id": 12,
+      "x": 20,
+      "y": -16
+    },
+    {
+      "id": 13,
+      "x": 5,
+      "y": -10
+    }
+  ],
+  "edges": [
+    {
+      "id": 1,
+      "kind": "line",
+      "start": 1,
+      "end": 2,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 2,
+      "kind": "line",
+      "start": 2,
+      "end": 3,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 3,
+      "kind": "line",
+      "start": 3,
+      "end": 4,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 4,
+      "kind": "line",
+      "start": 4,
+      "end": 1,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 5,
+      "kind": "line",
+      "start": 5,
+      "end": 6,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 6,
+      "kind": "line",
+      "start": 6,
+      "end": 2,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 7,
+      "kind": "line",
+      "start": 1,
+      "end": 5,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 8,
+      "kind": "line",
+      "start": 7,
+      "end": 8,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 9,
+      "kind": "line",
+      "start": 8,
+      "end": 6,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 10,
+      "kind": "line",
+      "start": 5,
+      "end": 7,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 11,
+      "kind": "line",
+      "start": 8,
+      "end": 9,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 12,
+      "kind": "line",
+      "start": 9,
+      "end": 10,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 13,
+      "kind": "line",
+      "start": 10,
+      "end": 3,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 14,
+      "kind": "line",
+      "start": 11,
+      "end": 12,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 15,
+      "kind": "line",
+      "start": 12,
+      "end": 9,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 16,
+      "kind": "line",
+      "start": 7,
+      "end": 11,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 17,
+      "kind": "line",
+      "start": 8,
+      "end": 13,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    }
+  ],
+  "embedded_lines": [
+    {
+      "id": 1,
+      "edge_id": 17,
+      "region_id": null,
+      "kind": "beam"
+    }
+  ],
+  "structs": [
+    {
+      "id": 1,
+      "name": "wall",
+      "type": "wall",
+      "element": "beam",
+      "E": 30000000000.0,
+      "T": 0.8,
+      "A": 0.8,
+      "I": 0.04266666666666668,
+      "edges": [
+        2,
+        6,
+        9,
+        17
+      ],
+      "chain": null,
+      "prestress": 0.0,
+      "bond": [],
+      "k": null,
+      "interface": "bonded",
+      "fix_start": "free",
+      "fix_end": "free",
+      "group": null
+    }
+  ],
+  "refinements": [],
+  "analysis": "staged",
+  "stages": {
+    "init": {
+      "method": "k0"
+    },
+    "list": [
+      {
+        "id": 1,
+        "name": "init",
+        "seq": 0,
+        "reset_disp": true,
+        "water_y": null,
+        "steps": null,
+        "items": []
+      },
+      {
+        "id": 2,
+        "name": "wall+sur",
+        "seq": 1,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": null,
+        "items": [
+          {
+            "kind": "struct",
+            "target_id": 1,
+            "target_name": null,
+            "action": "activate",
+            "value": null
+          },
+          {
+            "kind": "load",
+            "target_id": 2,
+            "target_name": null,
+            "action": "activate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "name": "exc-2m",
+        "seq": 2,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": null,
+        "items": [
+          {
+            "kind": "group",
+            "target_id": null,
+            "target_name": "exc1",
+            "action": "deactivate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "name": "exc-4m",
+        "seq": 3,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": null,
+        "items": [
+          {
+            "kind": "group",
+            "target_id": null,
+            "target_name": "exc2",
+            "action": "deactivate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "name": "exc-6m",
+        "seq": 4,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": null,
+        "items": [
+          {
+            "kind": "group",
+            "target_id": null,
+            "target_name": "exc3",
+            "action": "deactivate",
+            "value": null
+          }
+        ]
+      }
+    ]
+  }
+}

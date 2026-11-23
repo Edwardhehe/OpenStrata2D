@@ -1,0 +1,16 @@
+﻿OpenSees= artifacts/solvers/OpenSees.exe
+DLL= plugins/HardeningSoil/build/windows/HardeningSoil.dll
+{
+  "c_fe": 80.0,
+  "sigma_A_end": 112.70629973919088,
+  "eps_A_end": 0.0029999999994364686,
+  "Eoed_at_sigmaA": 16000.0,
+  "FE_virgin_tail_secant": 17672.549103986683,
+  "err_virgin_tail_vs_Eoed": 0.10453431899916768,
+  "Mur_mid_unload": 66666.66666666667,
+  "FE_unload_secant": 66666.6666416667,
+  "err_unload_vs_Mur_mid": 3.749995812540874e-10,
+  "sigma_B_end_fe": 12.706299810024156,
+  "sigma_B_end_th": 12.70629977252333,
+  "err_sigma_B": 2.951356903846548e-09
+}

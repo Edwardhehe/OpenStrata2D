@@ -1,0 +1,12 @@
+# 细网格性能：20 x 10 矩形自重（非结构四边形，尺寸由命令行 --lc 给定）
+pixel 0.02
+tool Rect
+text 0,-10
+text 20,0
+tool Select
+box -1,-11 21,1
+faces
+expect-regions 1
+bbox-supports
+addgravity
+save

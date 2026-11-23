@@ -1,0 +1,31 @@
+{
+  "name": "hs_cantilever_pile",
+  "title_zh": "HS悬臂桩多层土基坑",
+  "pile_D_m": 1.0,
+  "pile_spacing_m": 1.2,
+  "H_excavation_m": 4.0,
+  "H_embedment_m": 8.0,
+  "pile_length_m": 12.0,
+  "A_eq_m2_per_m": 0.6544984694978736,
+  "I_eq_m4_per_m": 0.0409061543436171,
+  "E_pile_Pa": 30000000000.0,
+  "layers": [
+    {
+      "name": "砂",
+      "type": "HardeningSoil",
+      "y_top": 0.0,
+      "y_bot": -6.0,
+      "k_m_s": 0.0001
+    },
+    {
+      "name": "粉质黏土",
+      "type": "HardeningSoil",
+      "y_top": -6.0,
+      "y_bot": -20.0,
+      "k_m_s": 5e-08
+    }
+  ],
+  "water_table_y0_m": -2.0,
+  "pile_seepage": "impermeable_1d_beam",
+  "note_zh": "桩为一维梁，不参与渗流连续体（桩身不透水）；k/水位已写入材料与区域供渗流复用。"
+}

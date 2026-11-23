@@ -1,0 +1,20 @@
+﻿shot G00-empty
+B10 PASS gray
+shot G10-stress
+G10-stress PASS
+shot G11-seepage
+G11-seepage PASS
+shot G12-slope
+G12-slope PASS
+D00 PASS
+shot G20-define
+D10 PASS
+shot G21-define-seepage
+D20 PASS subtype=stress
+shot G22-define-slope
+E10 PASS staged
+E11 PASS StageSetId=3
+shot G30-analysis-staged
+shot G31-analysis-static
+shot G32-analysis-srm
+shot G90-final

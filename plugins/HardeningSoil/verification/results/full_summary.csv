@@ -1,0 +1,9 @@
+case,driver,metric,theory,numerical,rel_err,verdict,note
+HS_Small_G0_gamma07,ctypes_HS_Create_ntens6_simple_shear,G_on/G_off_first,>=1.5,1.7783477310887332,,PASS,G_on/G_off>=1.5; ON decays with gamma; larger gamma07 -> slower decay at gamma=1e-3
+psi_dilatancy,ctypes_CTC,delta_eps_v_at_5pct,<0 (more dilation),-0.01793615954713284,,PASS,"At eps1=5%, eps_v(psi=16)<eps_v(psi=0) (more dilation, compr.+); or late d(eps_v)/d(eps1) smaller"
+OCR_vs_NC,ctypes_iso_preload_then_CTC,Eoc/Enc@0.1%,>1.2,1.3807948567422685,,PASS,E_sec(OCR=4)/E_sec(NC) at 0.1% > 1.2; qmax within 10%
+cyclic_unload_reload,ctypes_CTC_cycle,E_ur/E_primary,>1.5,2.4458550670666774,,PASS,"E_unload/E_primary>1.5 and E_ur within [0.3,3]*Eur(sigma3)"
+OpenSees_FE_single_element_CD,OpenSees.exe_nD_quad_PlaneStrain,,,,,SKIP,"OpenSees PlaneStrain single-quad cannot impose drained CTC (const sigma3) reliably: material IC + axial SP yields confined PS compression, not servoed CD; prior probes showed revertToStart clears IC and hydrostatic load path hits strength. Homologous verification retained via ctypes HS_* ntens=6 CTC (paper_validation)."
+cantilever_mat_compare_hs,examples/cantilever_mat_compare/hs only ,,,,,SKIP,examples/cantilever_mat_compare/hs only has Geo2D GUI build.txt (staged excavate); no headless OpenSees Tcl/solver script in folder — cannot batch-run displacement benchmark.
+seepage_QuadUP,plugins docs: seepage/QuadUP not support,,,,,N/A,plugins docs: seepage/QuadUP not supported
+beam_pile_mixed,plugins docs: beam/truss/pile mixed with,,,,,N/A,plugins docs: beam/truss/pile mixed with HS nD not supported

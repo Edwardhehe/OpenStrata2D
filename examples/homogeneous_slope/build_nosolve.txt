@@ -1,0 +1,27 @@
+# 均质 45° 边坡强度折减（SRM）— GUI 鼠标教程（不在此求解）
+# FoS 文献量级 ≈ 1.0（c=12.38 kPa, φ=20°, γ=20 kN/m³, H=10 m, β=45°）
+pixel 0.02
+log 画边坡外轮廓（含地基）
+tool Polyline
+text 0,-10
+text 50,-10
+text 50,10
+text 30,10
+text 20,0
+text 0,0
+text 0,-10
+enter
+tool Select
+box -1,-11 51,11
+faces
+expect-regions 1
+addmat soil_mc mc E=1e8 nu=0.3 rho=2000 c=12380 phi=20 psi=0
+material 25,-2 soil_mc
+bbox-supports
+addgravity
+lc 2.5
+mesh
+analysis srm
+srm initial=0.8 increment=0.1 resolution=0.05 max=1.6
+save
+log SRM 模型就绪（GUI 选强度折减并求解读出 Fs）

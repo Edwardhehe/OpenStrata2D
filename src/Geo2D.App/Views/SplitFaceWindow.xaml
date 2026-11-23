@@ -1,0 +1,55 @@
+<Window x:Class="Geo2D.App.Views.SplitFaceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding WindowTitle}" Width="340" SizeToContent="Height"
+        MinWidth="300" ResizeMode="CanResizeWithGrip" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Topmost="False">
+  <Window.Resources>
+    <Style TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="4,0,2,0"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Margin" Value="3,0"/>
+      <Setter Property="Padding" Value="10,3"/>
+      <Setter Property="MinWidth" Value="64"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="8">
+    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource SplitFace.Dlg.StepHint}" Foreground="#FFCC0000"
+               FontWeight="SemiBold" Margin="0,0,0,6" TextWrapping="Wrap"/>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <Button Content="{DynamicResource Geom.Midas.Apply}" Command="{Binding ApplyCommand}" FontWeight="SemiBold"
+              ToolTip="{DynamicResource SplitFace.Dlg.Apply.Tip}"/>
+      <Button Content="{DynamicResource Common.Ok}" Command="{Binding ConfirmCommand}"
+              ToolTip="{DynamicResource SplitFace.Dlg.Ok.Tip}"/>
+      <Button Content="{DynamicResource Common.Cancel}" Command="{Binding CancelCommand}" IsCancel="True"/>
+    </StackPanel>
+
+    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="#FF205080"
+               TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"/>
+
+    <StackPanel>
+      <DockPanel Margin="0,2">
+        <TextBlock DockPanel.Dock="Left" Text="{DynamicResource SplitFace.Dlg.Step1}" Width="72" FontWeight="SemiBold"/>
+        <Button Content="{DynamicResource SplitFace.Dlg.SelectFaces.Btn}" Command="{Binding SelectFacesCommand}"
+                HorizontalAlignment="Left" MinWidth="96"
+                ToolTip="{DynamicResource SplitFace.Dlg.SelectFaces.Tip}"/>
+      </DockPanel>
+      <TextBlock Margin="76,2,0,0" Text="{Binding FaceSummary}" Foreground="#FF406080" FontSize="11"/>
+
+      <DockPanel Margin="0,8,0,0">
+        <TextBlock DockPanel.Dock="Left" Text="{DynamicResource SplitFace.Dlg.Step2}" Width="72" FontWeight="SemiBold"/>
+        <Button Content="{DynamicResource SplitFace.Dlg.SelectLines.Btn}" Command="{Binding SelectLinesCommand}"
+                HorizontalAlignment="Left" MinWidth="96"
+                ToolTip="{DynamicResource SplitFace.Dlg.SelectLines.Tip}"/>
+      </DockPanel>
+      <TextBlock Margin="76,2,0,0" Text="{Binding LineSummary}" Foreground="#FF406080" FontSize="11"/>
+
+      <TextBlock Margin="0,8,0,0" Text="{DynamicResource SplitFace.Dlg.Note}" Foreground="#FF606060"
+                 FontSize="11" TextWrapping="Wrap"/>
+    </StackPanel>
+  </DockPanel>
+</Window>

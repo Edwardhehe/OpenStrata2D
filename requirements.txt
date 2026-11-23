@@ -1,0 +1,4 @@
+# Geo2D runtime (product solve: Tcl -> OpenSees.exe; no OpenSeesPy)
+# pip install -r requirements.txt --index-url https://pypi.org/simple
+meshio>=5.3
+gmsh>=4.11

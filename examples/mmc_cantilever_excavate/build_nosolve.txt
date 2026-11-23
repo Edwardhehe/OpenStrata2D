@@ -1,0 +1,71 @@
+# MMC 悬臂开挖（无内支撑）GUI 演示
+pixel 0.05
+log 开挖分层 + 围护墙线
+tool Rect
+text 0,-16
+text 20,0
+tool Line
+text 0,-2
+text 5,-2
+text 0,-4
+text 5,-4
+text 0,-6
+text 20,-6
+text 5,0
+text 5,-10
+tool Select
+box -1,-17 21,1
+bri
+tool Select
+box -1,-17 21,1
+faces
+expect-regions 5
+addmat soil mc E=30e6 nu=0.3 rho=1800 c=20e3 phi=28 psi=0
+addmat base mc E=60e6 nu=0.3 rho=2000 c=50e3 phi=32 psi=0
+material 2.5,-1 soil
+material 2.5,-3 soil
+material 2.5,-5 soil
+material 12,-3 soil
+material 10,-11 base
+bbox-supports
+window mesh
+faceat 2.5,-1
+meshface 0.8 quad exc1
+faceat 2.5,-3
+meshface 0.8 quad exc2
+faceat 2.5,-5
+meshface 0.8 quad exc3
+faceat 12,-3
+meshface 0.8 quad retained
+faceat 10,-11
+meshface 1.0 quad bottom
+window struct
+tool Select
+click 5,-1
+ctrlclick 5,-3
+ctrlclick 5,-5
+ctrlclick 5,-8
+struct wall 围护墙 free free
+expect-structs 1
+addgravity
+addcase 超载
+addload edge_pressure at=12,0 q1=20e3 case=2 name=surcharge
+lc 1.0
+mesh
+initstress k0
+analysis staged
+addstage 初始
+addstage 围护+超载
+stageitem act struct 1
+stageitem act case 2
+addstage 开挖2m
+stageitem deact group exc1
+addstage 开挖4m
+stageitem deact group exc2
+addstage 开挖6m
+stageitem deact group exc3
+expect-stages 5
+window stage
+save
+log MMC 悬臂开挖模型已建立
+window stage

@@ -1,0 +1,132 @@
+# 双排桩基坑支护（半宽对称）：前排 x=10、后排 x=14、桩顶连梁 y=0
+# 坑半宽 10 m（对称全宽 20 m），开挖 3 层至 −8 m；四层土 + 地下水；无坑内支撑
+# 画线 → 打断 → 生成面 → MC 材料 + K0 + k → 网格组 → 前/后排桩 + 连梁 → 超载 → 施工阶段（K0、激活桩、分层开挖、坑内降水+稳态渗流）
+pixel 0.02
+log 画外框、地层、开挖分层、前排桩、后排桩
+tool Rect
+text 0,-24
+text 36,0
+tool Line
+text 0,-3
+text 36,-3
+text 0,-9
+text 36,-9
+text 0,-16
+text 36,-16
+text 0,-5.5
+text 10,-5.5
+text 0,-8
+text 10,-8
+text 10,0
+text 10,-16
+text 14,0
+text 14,-16
+tool Select
+box -1,-25 37,1
+bri
+tool Select
+box -1,-25 37,1
+faces
+expect-regions 12
+# 空工程按名称赋土（不再依赖预置 C30 占 1–3 号）
+addmat fill mc E=8e6 nu=0.32 rho=1800 c=12e3 phi=18 psi=0 k=1e-5
+addmat clay mc E=18e6 nu=0.35 rho=1900 c=25e3 phi=22 psi=0 k=5e-8
+addmat sand mc E=35e6 nu=0.30 rho=2000 c=1e3 phi=32 psi=0 k=2e-4
+addmat rock mc E=80e6 nu=0.28 rho=2200 c=80e3 phi=35 psi=0 k=1e-6
+log 杂填土 0~−3（fill）
+material 5,-1.5 fill
+material 12,-1.5 fill
+material 25,-1.5 fill
+log 粉质黏土 −3~−9（clay）
+material 5,-4.2 clay
+material 5,-6.8 clay
+material 5,-8.5 clay
+material 12,-6 clay
+material 25,-6 clay
+log 中砂 −9~−16（sand）
+material 5,-12.5 sand
+material 12,-12.5 sand
+material 25,-12.5 sand
+log 强风化 −16~−24（rock）
+material 18,-20 rock
+k0 fill auto
+k0 clay auto
+k0 sand auto
+k0 rock 0.5
+bbox-supports
+window mesh
+log 网格组：开挖分层 + 桩间 + 坑外 + 坑底以下 + 基岩
+faceat 5,-1.5
+meshface 0.5 quad exc1
+faceat 5,-4.2
+meshface 0.5 quad exc2
+faceat 5,-6.8
+meshface 0.5 quad exc3
+faceat 5,-8.5
+faceat 5,-12.5 add
+meshface 0.8 quad pit_below
+faceat 12,-1.5
+faceat 12,-6 add
+faceat 12,-12.5 add
+meshface 0.6 quad between
+faceat 25,-1.5
+faceat 25,-6 add
+faceat 25,-12.5 add
+meshface 0.8 quad retained
+faceat 18,-20
+meshface 1.2 quad base
+window struct
+log 前排桩（C30 D0.8@1.2，桩长 16 m）
+tool Select
+click 10,-1.5
+ctrlclick 10,-4.2
+ctrlclick 10,-6.8
+ctrlclick 10,-8.5
+ctrlclick 10,-12.5
+struct pile 前排 free free
+expect-structs 1
+log 后排桩（同模板，桩长 16 m，排距 4 m）
+tool Select
+click 14,-1.5
+ctrlclick 14,-6
+ctrlclick 14,-12.5
+struct pile 后排 free free
+expect-structs 2
+log 桩顶连梁（受弯梁，非桁架）
+tpl 连梁 type=beam e=30e9 a=0.64 i=0.034133 s=1.2
+tool Select
+click 12,0
+struct 连梁 连梁 free free
+expect-structs 3
+addgravity
+addcase 超载
+addload edge_pressure at=25,0 q1=20e3 case=2 name=surcharge
+lc 0.8
+mesh
+log 施工阶段：K0 地应力 → 双排桩+连梁 → 坑外超载 → 三层开挖 → 坑内降水
+initstress k0
+analysis staged
+addstage 初始地应力 water=-2
+addstage 施工双排桩+连梁
+stageitem act struct 1
+stageitem act struct 2
+stageitem act struct 3
+addstage 坑外超载
+stageitem act case 2
+addstage 开挖至-3m
+stageitem deact group exc1
+addstage 开挖至-5.5m
+stageitem deact group exc2
+addstage 开挖至-8m
+stageitem deact group exc3
+addstage 坑内降水至-9m seepage=1 steps=10
+stagewater exc1 -9
+stagewater exc2 -9
+stagewater exc3 -9
+stagewater pit_below none line=0,-9;10,-9
+stagewater between none line=10,-9;14,-3
+stagewater retained none line=14,-3;22,-2;36,-2
+stagewater base -2
+expect-stages 7
+save
+log 双排桩模型已建立（未求解，留给 GUI 演示）

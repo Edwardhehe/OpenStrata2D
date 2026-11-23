@@ -1,0 +1,17 @@
+case,driver,metric,theory,numerical,rel_err,verdict
+Schanz1999_oed_m0,OpenSees_nD_PlaneStrain,unload_secant_vs_Mur,66666.6667,66666.6666,3.75e-10,PASS
+Schanz1999_oed_m065,OpenSees_nD_PlaneStrain,unload_secant_vs_Mur_mid,58462.72,44826.46,0.2332,PARTIAL
+Schanz1999_CD_sigma3_300,ctypes_HS_Create_ntens6,qf_vs_MC,761.516,762.533,0.00134,PASS
+Benz_dense_CD_sigma3_300,ctypes_HS_Create_ntens6,qf_vs_MC,1213.854,1238.706,0.02047,PASS
+hs_oedometer_AB_m0,OpenSees_nD_PlaneStrain,unload_secant_vs_Mur,100000.0,99999.9999,0,PASS
+hs_oedometer_D_m05,OpenSees_nD_PlaneStrain,unload_secant_vs_Mur_mid,93622.88,79506.37,0.1508,PARTIAL
+CSharp_HardeningSoilMaterialTests,dotnet_test,count_pass,10,10,0,PASS
+CSharp_HsEmit_DbRoundTrip,dotnet_test,count_pass,9,9,0,PASS
+HS_Small_G0_gamma07,ctypes_simple_shear,G_on_over_G_off,>=1.5,1.778, ,PASS
+psi_dilatancy_0_vs_16,ctypes_CTC,delta_eps_v_at_5pct,<0,-0.0179, ,PASS
+OCR4_vs_NC,ctypes_iso_then_CTC,Eoc_over_Enc_0p1pct,>1.2,1.381, ,PASS
+cyclic_unload_reload,ctypes_CTC_cycle,Eur_secant_over_Eprimary,>1.5,2.446, ,PASS
+FE_single_quad_CD,OpenSees_nD_PlaneStrain,const_sigma3_CTC,,, ,SKIP
+cantilever_mat_compare_hs,Geo2D_GUI_build_txt,excavate_disp,,, ,SKIP
+seepage_QuadUP,,, ,, ,N/A
+beam_pile_mixed,,, ,, ,N/A

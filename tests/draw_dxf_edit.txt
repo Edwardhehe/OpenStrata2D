@@ -1,0 +1,21 @@
+# 第 3 步验收：DXF 导入的线（GEO 图层）用修剪 / 打断 / 延伸编辑
+pixel 0.02
+log DXF 原始线段数
+tool Trim
+click -1,-4
+click 21,-4
+click 10,1
+click 10,-11
+tool Extend
+click 14.9,-7
+tool Break
+click 5,-10
+tool Select
+box -5,-15 25,5
+bri
+save
+verify-reopen
+tool Select
+click 10,-5.5
+tool Break
+move 20.03,-7.02

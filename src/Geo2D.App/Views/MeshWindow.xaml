@@ -1,0 +1,171 @@
+<Window x:Class="Geo2D.App.Views.MeshWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Geo2D.App.Views"
+        xmlns:vm="clr-namespace:Geo2D.App.ViewModels"
+        Title="{Binding WindowTitle}" Width="420" MinWidth="380" MaxWidth="440" SizeToContent="Height"
+        MaxHeight="720" ResizeMode="CanResizeWithGrip" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    <Style TargetType="TextBlock"><Setter Property="Margin" Value="0,2,6,2"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style TargetType="Button"><Setter Property="Margin" Value="2"/><Setter Property="Padding" Value="6,2"/></Style>
+    <Style TargetType="TextBox"><Setter Property="Margin" Value="0,2"/><Setter Property="Padding" Value="3,1"/><Setter Property="MinHeight" Value="22"/></Style>
+    <Style TargetType="ComboBox"><Setter Property="Margin" Value="0,2"/><Setter Property="Padding" Value="2,1"/><Setter Property="MinHeight" Value="22"/></Style>
+  </Window.Resources>
+  <DockPanel Margin="8">
+    <TextBlock DockPanel.Dock="Bottom" Foreground="#FF205080" Text="{Binding Hint}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"/>
+    <TextBlock DockPanel.Dock="Bottom" Foreground="Gray" Text="{Binding Drawing.SelectionSummary}" FontSize="11" Margin="0,2,0,0"/>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <Button Content="{DynamicResource Mesh.Gts.Pick}" Command="{Binding PrepareSelectCommand}" FontWeight="SemiBold" Padding="8,2" Margin="0,0,8,0"/>
+      <Button Content="{DynamicResource Mesh.Gts.RunMesh}" Command="{Binding Run2DMeshCommand}" FontWeight="SemiBold" Padding="10,2"
+              Visibility="{Binding Is2D, Converter={StaticResource BoolToVis}}"/>
+      <Button Content="{DynamicResource Mesh.Gts.Run1D}" Command="{Binding Run1DExtractCommand}" FontWeight="SemiBold" Padding="10,2"
+              Visibility="{Binding Is1D, Converter={StaticResource BoolToVis}}"/>
+    </StackPanel>
+
+    <!-- Target + optional mode (unlocked / menu) -->
+    <Border DockPanel.Dock="Top" BorderBrush="#FFB0B0B0" BorderThickness="1" Background="#FFF5F7FA"
+            Padding="6,4" Margin="0,0,0,6">
+      <StackPanel>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="78"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" Text="{DynamicResource Mesh.Gts.Target}" FontWeight="SemiBold"/>
+          <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding TargetText, Mode=OneWay}" IsReadOnly="True"
+                   ToolTip="{DynamicResource Mesh.Gts.Target.Tip}"/>
+          <TextBlock Grid.Row="1" Text="{DynamicResource Mesh.Gts.Mode}"
+                     Visibility="{Binding ShowModePicker, Converter={StaticResource BoolToVis}}"/>
+          <ComboBox Grid.Row="1" Grid.Column="1" SelectedValue="{Binding Mode}" SelectedValuePath="Tag"
+                    Visibility="{Binding ShowModePicker, Converter={StaticResource BoolToVis}}">
+            <ComboBoxItem Content="{DynamicResource Mesh.Gts.Mode2D}" Tag="2d"/>
+            <ComboBoxItem Content="{DynamicResource Mesh.Gts.Mode1D}" Tag="1d"/>
+          </ComboBox>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Divide 2D -->
+    <StackPanel Visibility="{Binding Is2D, Converter={StaticResource BoolToVis}}">
+      <Grid Margin="0,0,0,4">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="78"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{DynamicResource Mesh.Gts.FaceProp}"/>
+        <ComboBox Grid.Row="0" Grid.Column="1"
+                  ItemsSource="{Binding FacePropChoices}" DisplayMemberPath="Label"
+                  SelectedValuePath="Prop" SelectedValue="{Binding SelectedFaceProp}"
+                  ToolTip="{DynamicResource Mesh.Gts.FaceProp.Tip}"/>
+
+        <TextBlock Grid.Row="1" Text="{DynamicResource Mesh.Size}"/>
+        <TextBox Grid.Row="1" Grid.Column="1"
+                 Text="{Binding Drawing.MeshLcText, UpdateSourceTrigger=PropertyChanged}"
+                 ToolTip="{DynamicResource Mesh.Size.Tip}"/>
+
+        <TextBlock Grid.Row="2" Text="{DynamicResource Mesh.ElemType}"/>
+        <ComboBox Grid.Row="2" Grid.Column="1"
+                  ItemsSource="{Binding ElemTypeChoices}" DisplayMemberPath="Label"
+                  SelectedValuePath="Id" SelectedValue="{Binding SelectedElemType}"
+                  ToolTip="{DynamicResource Mesh.Elem.Tip}"/>
+
+        <TextBlock Grid.Row="3" Text="{DynamicResource Mesh.Group}"/>
+        <ComboBox Grid.Row="3" Grid.Column="1" IsEditable="True"
+                  ItemsSource="{Binding Drawing.MeshGroupChoices}"
+                  Text="{Binding Drawing.MeshGroupText, UpdateSourceTrigger=PropertyChanged}"
+                  ToolTip="{DynamicResource Mesh.Group.Tip}"/>
+      </Grid>
+      <Button Content="{DynamicResource Mesh.Gts.ApplyProps}" Command="{Binding Apply2DPropsCommand}"
+              HorizontalAlignment="Left" Margin="0,2,0,4" Padding="8,2"/>
+    </StackPanel>
+
+    <!-- Divide 1D -->
+    <StackPanel Visibility="{Binding Is1D, Converter={StaticResource BoolToVis}}">
+      <Grid Margin="0,0,0,4">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="78"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{DynamicResource Mesh.Gts.SeedMethod}"/>
+        <ComboBox Grid.Row="0" Grid.Column="1" SelectedValue="{Binding SeedMethod}" SelectedValuePath="Tag">
+          <ComboBoxItem Content="{DynamicResource Mesh.Gts.SeedBySize}" Tag="size"/>
+          <ComboBoxItem Content="{DynamicResource Mesh.Gts.SeedByCount}" Tag="count"/>
+        </ComboBox>
+
+        <TextBlock Grid.Row="1" Text="{DynamicResource Mesh.Gts.SeedSize}"
+                   Visibility="{Binding SeedBySize, Converter={StaticResource BoolToVis}}"/>
+        <TextBox Grid.Row="1" Grid.Column="1"
+                 Text="{Binding Drawing.SeedSizeText, UpdateSourceTrigger=PropertyChanged}"
+                 Visibility="{Binding SeedBySize, Converter={StaticResource BoolToVis}}"
+                 ToolTip="{DynamicResource Mesh.SeedSize.Tip}"/>
+
+        <TextBlock Grid.Row="2" Text="{DynamicResource Mesh.Gts.SeedCount}"
+                   Visibility="{Binding SeedByCount, Converter={StaticResource BoolToVis}}"/>
+        <TextBox Grid.Row="2" Grid.Column="1"
+                 Text="{Binding Drawing.SeedCountText, UpdateSourceTrigger=PropertyChanged}"
+                 Visibility="{Binding SeedByCount, Converter={StaticResource BoolToVis}}"
+                 ToolTip="{DynamicResource Mesh.SeedCount.Tip}"/>
+
+        <TextBlock Grid.Row="3" Text="{DynamicResource Mesh.Gts.Beta}"/>
+        <TextBox Grid.Row="3" Grid.Column="1"
+                 Text="{Binding Drawing.SeedBiasText, UpdateSourceTrigger=PropertyChanged}"
+                 ToolTip="{DynamicResource Mesh.Bias.Tip}"/>
+
+        <TextBlock Grid.Row="4" Text="{DynamicResource Mesh.Gts.LineProp}"/>
+        <ComboBox Grid.Row="4" Grid.Column="1"
+                  ItemsSource="{Binding LinePropChoices}" DisplayMemberPath="Label"
+                  SelectedValuePath="Prop" SelectedValue="{Binding SelectedLineProp}"
+                  ToolTip="{DynamicResource Mesh.Gts.LineProp.Tip}"/>
+
+        <TextBlock Grid.Row="5" Text="{DynamicResource Mesh.Group}"/>
+        <ComboBox Grid.Row="5" Grid.Column="1" IsEditable="True"
+                  ItemsSource="{Binding Drawing.MeshGroupChoices}"
+                  Text="{Binding MeshGroup1DText, UpdateSourceTrigger=PropertyChanged}"
+                  ToolTip="{DynamicResource Mesh.Gts.Group1D.Tip}"/>
+      </Grid>
+    </StackPanel>
+
+    <!-- Advanced: seed/embed/global — collapsed; no list-first UX -->
+    <Expander Header="{DynamicResource Mesh.Gts.Advanced}" IsExpanded="{Binding ShowAdvanced}" Margin="0,6,0,0"
+              Visibility="{Binding ShowModePicker, Converter={StaticResource BoolToVis}}">
+      <StackPanel Margin="4">
+        <WrapPanel>
+          <Button Content="{DynamicResource Mesh.Embed}" Command="{Binding Drawing.EmbedLinesCommand}"/>
+          <Button Content="{DynamicResource Mesh.Unembed}" Command="{Binding Drawing.UnembedLinesCommand}"/>
+          <Button Content="{DynamicResource Mesh.Quality}" Command="{Binding Main.CheckQualityCommand}"/>
+          <Button Content="{DynamicResource Mesh.Run}" Command="{Binding Main.MeshCommand}" FontWeight="SemiBold" Margin="8,2,2,2"/>
+        </WrapPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+          <TextBlock Text="{DynamicResource Mesh.Lc}" Width="72"/>
+          <TextBox Width="64" Text="{Binding Main.MeshSettings.Lc}"/>
+          <TextBlock Text="{DynamicResource Mesh.ElemType}" Width="72" Margin="8,2,6,2"/>
+          <ComboBox Width="80" SelectedItem="{Binding Main.MeshSettings.ElementType}"
+                    ItemsSource="{x:Static vm:MainViewModel.ElementTypes}"/>
+        </StackPanel>
+      </StackPanel>
+    </Expander>
+  </DockPanel>
+</Window>

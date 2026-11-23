@@ -1,0 +1,117 @@
+<Window x:Class="Geo2D.App.Views.SeepageFaceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Geo2D.App.ViewModels"
+        xmlns:conv="clr-namespace:Geo2D.App.Converters"
+        Title="{DynamicResource Win.SeepageFace}" Width="380" MinWidth="340" MaxWidth="440" SizeToContent="Height"
+        MaxHeight="520" ResizeMode="CanResizeWithGrip" ShowInTaskbar="False"
+        WindowStartupLocation="Manual">
+  <Window.Resources>
+    <conv:StringEqualsToVisConverter x:Key="EqVis"/>
+    <BooleanToVisibilityConverter x:Key="BoolVis"/>
+    <Style TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,2,6,2"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="Padding" Value="3,1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="22"/>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="2,1"/>
+      <Setter Property="MinHeight" Value="22"/>
+    </Style>
+    <Style x:Key="FormBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Width" Value="72"/>
+      <Setter Property="Margin" Value="2,1"/>
+    </Style>
+    <Style x:Key="DofCheck" TargetType="CheckBox">
+      <Setter Property="Margin" Value="4,4"/>
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="SymToggle" TargetType="ToggleButton">
+      <Setter Property="Width" Value="48"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="Margin" Value="2"/>
+      <Setter Property="Padding" Value="4,2"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="8" DataContext="{Binding SelectedSeepageBc}">
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0"
+               DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="≡" Width="28" Height="26" Margin="0,0,4,0" Padding="0"
+                ToolTip="{DynamicResource Bound.List.Tip}"
+                Command="{Binding BoundFocusTreeCommand}"/>
+        <Button Content="✕" Width="28" Height="26" Padding="0"
+                ToolTip="{DynamicResource Bound.Delete}"
+                Command="{Binding DeleteBoundaryCommand}"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="{DynamicResource Common.Ok}" Command="{Binding ConfirmBoundaryCommand}"
+                Width="72" Margin="0,0,6,0" Padding="6,2"/>
+        <Button Content="{DynamicResource Common.Cancel}" Command="{Binding CancelBoundaryCommand}"
+                Width="72" Margin="0,0,6,0" Padding="6,2" IsCancel="True"/>
+        <Button Content="{DynamicResource Bound.Apply}" Command="{Binding ApplyEditsCommand}"
+                Width="72" Padding="6,2" IsDefault="True"/>
+      </StackPanel>
+    </DockPanel>
+
+    <Border DockPanel.Dock="Top" BorderBrush="#FFB0B0B0" BorderThickness="1" Background="#FFF5F7FA"
+            Padding="6,4" Margin="0,0,0,6">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="{DynamicResource Common.Name}" FontWeight="SemiBold"/>
+        <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+      </Grid>
+    </Border>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,4">
+      <StackPanel>
+        <TextBlock Text="{DynamicResource Bound.Seepage.FaceHint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Foreground="#FF555555"/>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="72"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" Text="{DynamicResource Bound.TargetKind}"/>
+          <ComboBox Grid.Row="0" Grid.Column="1"
+                    ItemsSource="{Binding DataContext.BoundTargetKindChoices, RelativeSource={RelativeSource AncestorType=Window}}"
+                    DisplayMemberPath="Label" SelectedValuePath="Id"
+                    SelectedValue="{Binding DataContext.BoundTargetKind, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}"/>
+          <Button Grid.Row="1" Grid.Column="1" Content="{Binding DataContext.BoundSelectTargetText, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}"
+                  Command="{Binding DataContext.BoundPickTargetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                  Margin="0,4,0,0" Padding="8,3" HorizontalAlignment="Left"
+                  ToolTip="{DynamicResource Bound.SelectTarget.Tip}"/>
+          <TextBlock Grid.Row="2" Text="{DynamicResource Bound.Group}" Margin="0,8,0,0"/>
+          <Grid Grid.Row="2" Grid.Column="1" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox Grid.Column="0" IsEditable="True"
+                      Text="{Binding Group, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"
+                      ItemsSource="{Binding DataContext.SeepageGroupNames, RelativeSource={RelativeSource AncestorType=Window}}"
+                      ToolTip="{DynamicResource Bound.Seepage.Group.Tip}"/>
+            <Button Grid.Column="1" Content="…" Width="28" Height="24" Margin="4,0,0,0" Padding="0"
+                    Command="{Binding DataContext.BoundManageSeepageGroupCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+          </Grid>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

@@ -1,0 +1,5 @@
+﻿build/
+*.exe
+*.o
+__pycache__/
+results/fe/_run_*.tcl

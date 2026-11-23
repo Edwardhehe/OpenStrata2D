@@ -1,0 +1,36 @@
+# 静力分析演示：分层地基 + 条形荷载（GUI 选静力工况并求解）
+pixel 0.02
+log 静力：矩形地基
+tool Rect
+text 0,-15
+text 30,0
+tool Line
+text 0,-5
+text 30,-5
+tool Select
+box -1,-16 31,1
+bri
+tool Select
+box -1,-16 31,1
+faces
+expect-regions 2
+addmat clay mc E=20e6 nu=0.35 rho=1900 c=20e3 phi=22 psi=0
+addmat sand mc E=40e6 nu=0.3 rho=2000 c=1e3 phi=32 psi=0
+material 15,-2.5 clay
+material 15,-10 sand
+k0 clay auto
+k0 sand auto
+bbox-supports
+window mesh
+faceat 15,-2.5
+meshface 0.8 quad top
+faceat 15,-10
+meshface 1.0 quad bot
+addgravity
+addcase 条形荷载
+addload edge_pressure at=15,0 q1=50e3 case=2 name=strip
+lc 0.8
+mesh
+analysis static
+log 静力模型就绪（GUI 选求解类型静力并求解）
+save

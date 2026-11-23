@@ -1,0 +1,50 @@
+﻿# 悬臂地下连续墙止水帷幕渗流：墙位用空隙隔断（绝对不透水），底部连通模拟绕墙底
+# 土体 k=8 m/d = 9.259259e-5 m/s；坑内开挖面压力水头=0；坑外总水头=-2 m
+pixel 0.05
+log 外轮廓：带墙位缺口（x=15..16、y=-12..0 为墙体空腔，绝对不透水）
+tool Polyline
+text 0,-6
+text 15,-6
+text 15,-12
+text 16,-12
+text 16,0
+text 40,0
+text 40,-20
+text 0,-20
+text 0,-6
+enter
+log 两条内部竖线：墙趾以下连通带与两侧土体的分界
+tool Line
+text 15,-12
+text 15,-20
+text 16,-12
+text 16,-20
+tool Select
+box -1,-21 41,1
+bri
+tool Select
+box -1,-21 41,1
+faces
+expect-regions 3
+addmat soil_k8 mc E=30e6 nu=0.30 rho=1900 c=20e3 phi=28 psi=0 k=9.259259e-5
+material 7,-12 soil_k8
+material 28,-8 soil_k8
+material 15.5,-16 soil_k8
+k0 soil_k8 auto
+bbox-supports
+window mesh
+faceat 7,-12
+meshface 0.9 quad pit_soil
+faceat 28,-8
+meshface 1.0 quad retain
+faceat 15.5,-16
+meshface 0.5 quad under_toe
+log 渗流边界：坑内开挖面压力水头=0；坑外地表总水头=-2
+addseepbc nodal_head box=0.05,-6.1,14.95,-5.9 value=0 head=pressure name=坑内开挖面 group=坑内
+addseepbc nodal_head box=16.05,-0.05,39.95,0.05 value=-2 head=total name=坑外水位 group=坑外
+addgravity
+lc 0.8
+mesh
+analysis seepage
+save
+log 地连墙止水帷幕渗流就绪（墙位空隙不透水，绕墙底，k=8m/d，坑内压力水头0）

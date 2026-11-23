@@ -1,0 +1,13 @@
+{
+  "case": "psi_dilatancy",
+  "driver": "ctypes_CTC",
+  "verdict": "PASS",
+  "criteria": "At eps1=5%, eps_v(psi=16)<eps_v(psi=0) (more dilation, compr.+); or late d(eps_v)/d(eps1) smaller",
+  "eps_v_psi0_at_5pct": 0.01112098026322761,
+  "eps_v_psi16_at_5pct": -0.006815179283905227,
+  "delta_eps_v": -0.01793615954713284,
+  "late_slope_psi0": 0.018547011281097498,
+  "late_slope_psi16": -0.7569437736350942,
+  "eps_lat_psi0": -0.019439509868386193,
+  "eps_lat_psi16": -0.028407589641952613
+}

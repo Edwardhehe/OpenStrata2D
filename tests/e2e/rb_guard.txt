@@ -1,0 +1,23 @@
+# 批次 A 守卫：空工程生成面用土材料；加阶段自动 staged；未赋土材料可检出
+pixel 0.02
+tool Rect
+text 0,0
+text 10,5
+tool Select
+box -1,-1 11,6
+faces
+expect-regions 1
+expect-soil-fail
+addmat fill mc E=10e6 nu=0.3 rho=1800 c=20e3 phi=25 psi=0
+faceat 5,2
+assignmat fill
+expect-soil
+assigngroup exc1
+expect-group exc1 1
+assigngroup -
+expect-group exc1 0
+assigngroup exc1
+expect-group exc1 1
+addstage 初始
+expect-analysis staged
+save

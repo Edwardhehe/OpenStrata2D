@@ -1,0 +1,50 @@
+# 放坡开挖 + 稳态渗流（GUI 鼠标教程）
+# 域 0~50 × -10~10 m；坡高 10 m、45°；切楔 cut 钝化模拟放坡开挖
+# 上游节点水头 8 m + 坡面逸出面；两阶段：初始渗流 → 放坡开挖(deact cut)
+pixel 0.03
+log 绘制放坡开挖域（保留土体 + 开挖楔形体）
+tool Polyline
+text 0,-10
+text 50,-10
+text 50,10
+text 30,10
+text 20,0
+text 0,0
+text 0,-10
+enter
+tool Line
+text 30,10
+text 0,10
+text 0,10
+text 0,0
+tool Select
+box -1,-11 51,11
+bri
+tool Select
+box -1,-11 51,11
+faces
+expect-regions 2
+addmat soil_k mc E=1e8 nu=0.3 rho=2000 c=12380 phi=20 psi=0 k=1e-5
+material 28,0 soil_k
+material 12,5 soil_k
+bbox-supports
+window mesh
+faceat 28,0
+meshface 1.2 quad remain
+faceat 12,5
+meshface 1.0 quad cut
+log 渗流边界：左侧节点水头 + 坡面逸出面
+addseepbc nodal_head box=-0.35,-0.15,0.35,10.2 value=8 head=total name=上游水头 group=渗流
+addseepbc seepage_face box=19.6,-0.2,30.5,10.2 name=坡面逸出 group=渗流
+addgravity
+lc 1.0
+mesh
+initstress none
+analysis staged
+addstage 初始渗流 seepage=1 steps=8 water=5
+addstage 放坡开挖 seepage=1 steps=8 water=5
+stageitem deact group cut
+expect-stages 2
+window stage
+save
+log 放坡开挖渗流模型就绪（k=1e-5，上游 h=8 m，坡面逸出，阶段钝化 cut）

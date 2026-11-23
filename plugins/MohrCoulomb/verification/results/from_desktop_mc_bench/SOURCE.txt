@@ -1,0 +1,2 @@
+﻿SOURCE: archived local run _mc_bench (copied 2026-11-02 10:09 Asia/Shanghai)
+See REPORT_*.md in this folder for prior local runs.
