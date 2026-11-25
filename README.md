@@ -206,4 +206,4 @@ OpenSees、Gmsh、硬化土插件以及其他第三方组件适用其**各自**�
 
 ## 联系
 
-Edward / 李豪 — [edwardhehe@foxmail.com](mailto:edwardhehe@foxmail.com)
+Edward — [edwardhehe@foxmail.com](mailto:edwardhehe@foxmail.com)
