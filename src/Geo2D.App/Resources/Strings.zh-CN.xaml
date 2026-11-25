@@ -79,14 +79,14 @@
   <sys:String x:Key="Help.Manual.Title">用户手册</sys:String>
   <sys:String x:Key="Help.Manual.NotFound">未找到用户说明书 CHM。&#x0a;期望路径：&#x0a;{0}&#x0a;&#x0a;请确认安装目录 docs\ 下存在与当前界面语言对应的手册：中文 OpenStrata2D用户说明书.chm，英文 OpenStrata2D_User_Manual.chm（开发运行时亦可使用仓库 docs\）。</sys:String>
   <sys:String x:Key="Help.Manual.OpenFailed">无法打开用户说明书：&#x0a;{0}</sys:String>
-  <sys:String x:Key="About.Text">OpenStrata2D 开源向岩土二维分析&#x0a;版本 {0}&#x0a;作者：Edward / 李豪&#x0a;邮箱：edwardhehe@foxmail.com</sys:String>
+  <sys:String x:Key="About.Text">OpenStrata2D 开源向岩土二维分析&#x0a;版本 {0}&#x0a;作者：Edward&#x0a;邮箱：edwardhehe@foxmail.com</sys:String>
   <sys:String x:Key="App.Name">OpenStrata2D</sys:String>
   <sys:String x:Key="About.ProductName">OpenStrata2D</sys:String>
   <sys:String x:Key="About.Version">版本 {0}</sys:String>
   <sys:String x:Key="About.Tagline">开源向岩土二维分析</sys:String>
-  <sys:String x:Key="About.Author">作者：Edward / 李豪</sys:String>
+  <sys:String x:Key="About.Author">作者：Edward</sys:String>
   <sys:String x:Key="About.Email">邮箱：{0}</sys:String>
-  <sys:String x:Key="About.Copyright">Copyright &#xA9; Edward / 李豪</sys:String>
+  <sys:String x:Key="About.Copyright">Copyright &#xA9; Edward</sys:String>
   <sys:String x:Key="About.Git">Git：{0}</sys:String>
   <sys:String x:Key="About.Oss.Title">使用的开源库</sys:String>
   <sys:String x:Key="About.Oss.Hint">以下为仓库实际引用的开源组件及官方地址（单击打开，右键或双击可复制链接）。许可证与义务详见仓库根目录 THIRD_PARTY_NOTICES.md。</sys:String>

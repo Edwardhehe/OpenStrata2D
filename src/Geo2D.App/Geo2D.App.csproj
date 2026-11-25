@@ -12,9 +12,9 @@
     <Version>0.3.0</Version>
     <AssemblyTitle>OpenStrata2D</AssemblyTitle>
     <Product>OpenStrata2D</Product>
-    <Company>Edward / 李豪</Company>
-    <Authors>Edward / 李豪</Authors>
-    <Copyright>Copyright © Edward / 李豪</Copyright>
+    <Company>Edward</Company>
+    <Authors>Edward</Authors>
+    <Copyright>Copyright © Edward</Copyright>
     <Description>OpenStrata2D — open-oriented geotechnical 2D analysis</Description>
   </PropertyGroup>
 

@@ -1,6 +1,6 @@
 # 第三方声明（THIRD_PARTY_NOTICES）
 
-本软件**自有主体部分**的许可见仓库根目录 [`LICENSE`](./LICENSE)（**Apache License 2.0**；Copyright © 2026 Edward / 李豪）。
+本软件**自有主体部分**的许可见仓库根目录 [`LICENSE`](./LICENSE)（**Apache License 2.0**；Copyright © 2026 Edward）。
 
 **开源范围说明（重要）：**
 

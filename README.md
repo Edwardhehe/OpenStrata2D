@@ -101,7 +101,7 @@ OpenSees, Gmsh, the Hardening Soil plugin, and other third-party components are 
 
 ## Contact
 
-Edward / Li Hao — [edwardhehe@foxmail.com](mailto:edwardhehe@foxmail.com)
+Edward — [edwardhehe@foxmail.com](mailto:edwardhehe@foxmail.com)
 
 ---
 

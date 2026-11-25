@@ -79,14 +79,14 @@
   <sys:String x:Key="Help.Manual.Title">User Manual</sys:String>
   <sys:String x:Key="Help.Manual.NotFound">User manual CHM not found.&#x0a;Expected path(s):&#x0a;{0}&#x0a;&#x0a;Ensure docs\ contains the language-matching manual: Chinese OpenStrata2D用户说明书.chm, English OpenStrata2D_User_Manual.chm (or under repo docs\ when running from a build).</sys:String>
   <sys:String x:Key="Help.Manual.OpenFailed">Could not open the user manual:&#x0a;{0}</sys:String>
-  <sys:String x:Key="About.Text">OpenStrata2D &#x2014; open-oriented geotechnical 2D analysis&#x0a;Version {0}&#x0a;Author: Edward / Li Hao&#x0a;Email: edwardhehe@foxmail.com</sys:String>
+  <sys:String x:Key="About.Text">OpenStrata2D &#x2014; open-oriented geotechnical 2D analysis&#x0a;Version {0}&#x0a;Author: Edward&#x0a;Email: edwardhehe@foxmail.com</sys:String>
   <sys:String x:Key="App.Name">OpenStrata2D</sys:String>
   <sys:String x:Key="About.ProductName">OpenStrata2D</sys:String>
   <sys:String x:Key="About.Version">Version {0}</sys:String>
   <sys:String x:Key="About.Tagline">Open-oriented geotechnical 2D analysis</sys:String>
-  <sys:String x:Key="About.Author">Author: Edward / Li Hao</sys:String>
+  <sys:String x:Key="About.Author">Author: Edward</sys:String>
   <sys:String x:Key="About.Email">Email: {0}</sys:String>
-  <sys:String x:Key="About.Copyright">Copyright &#xA9; Edward / Li Hao</sys:String>
+  <sys:String x:Key="About.Copyright">Copyright &#xA9; Edward</sys:String>
   <sys:String x:Key="About.Git">Git: {0}</sys:String>
   <sys:String x:Key="About.Oss.Title">Open-source libraries</sys:String>
   <sys:String x:Key="About.Oss.Hint">Libraries actually referenced by this repository, with official URLs (click to open; right-click or double-click to copy). License terms: see THIRD_PARTY_NOTICES.md at the repository root.</sys:String>
