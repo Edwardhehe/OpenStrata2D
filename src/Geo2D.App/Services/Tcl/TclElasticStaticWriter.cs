@@ -46,6 +46,8 @@ public sealed class TclElasticStaticWriter
         public int ConvIter { get; set; } = TclConvergence.DefaultIter;
         /// <summary>工况准则偏离默认三元组时为真。</summary>
         public bool ConvExplicit { get; set; }
+        /// <summary>零厚度接触。无接触时为 null。</summary>
+        public ContactModel? Contact { get; set; }
     }
 
     /// <summary>
@@ -58,6 +60,8 @@ public sealed class TclElasticStaticWriter
         ArgumentNullException.ThrowIfNull(mesh);
         RemovedDruckerPrager.ThrowIfPresent(project);
 
+        var prepared = ContactMesh.PrepareStatic(project, mesh);
+        mesh = prepared.Mesh;
         TclMesh.RequireNonEmpty(mesh, "做弹性静力 Tcl 求解。");
         var mats = project.Materials.ToDictionary(m => m.Id);
         var regions = project.Regions.ToDictionary(r => r.Id);
@@ -92,6 +96,13 @@ public sealed class TclElasticStaticWriter
             input.Fix, input.Springs, input.Disps,
             input.LoadsFx, input.LoadsFy, input.LoadsMz,
             input.Thickness, g, mid => input.Materials[mid].Rho, input.BoundaryWarnings);
+        input.Contact = prepared.Model.HasGeometry ? prepared.Model : null;
+        if (input.Contact != null)
+        {
+            ContactMesh.CopySupports(input.Contact, input.Fix, input.Springs, input.Disps);
+            ContactMesh.HalveBoundaryLoads(input.Contact, mesh, input.LoadsFx, input.LoadsFy);
+            ContactLife.NoteUserFrictionInInitial(input.Contact, initialStep: true, activeStructs: null);
+        }
         return input;
     }
 
@@ -133,11 +144,13 @@ public sealed class TclElasticStaticWriter
             TclMesh.EmitSolidElement(sb, etag, conn, input.Thickness, (int)input.RegionMaterialId[rid], quad, inv);
 
         TclMech.EmitFixes(sb, input.Fix, input.BoundaryWarnings);
+        ContactLife.EmitWarnings(sb, input.Contact);
         TclMech.EmitSupports(sb, input.Structs, input.Springs, input.Points);
+        ContactLife.Create(input.Contact)?.EmitStaticBirth(sb);
         TclMech.EmitLoadPattern(sb, "Linear", input.LoadsFx, input.LoadsFy, input.LoadsMz, input.Disps, inv);
 
         var nsteps = Math.Max(input.NSteps, 1);
-        sb.AppendLine("system BandGeneral");
+        sb.AppendLine(TclMixedDof.SystemLine(input.Contact?.NeedsUmfPack(null) == true));
         sb.AppendLine("numberer RCM");
         sb.AppendLine(TclMixedDof.ConstraintsLine(
             input.Structs, springsOrDisps: input.Springs.Count > 0 || input.Disps.Count > 0));
@@ -157,6 +170,8 @@ public sealed class TclElasticStaticWriter
         sb.AppendLine("puts DISP_FILE_OK");
         TclResultDump.EmitAveragedStress(sb, stressOutName);
         TclResultDump.EmitLocalForces(sb, forceOutName);
+        ContactLife.EmitDump(sb, "contact.out", input.Contact);
+        TclReactions.Emit(sb, input.Springs);
         sb.AppendLine("exit");
 
         File.WriteAllText(tclPath, sb.ToString(), new UTF8Encoding(false));

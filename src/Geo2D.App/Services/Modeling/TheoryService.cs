@@ -12,9 +12,11 @@ public static class TheoryService
     public static double? SurfaceSettlementMm(ProjectData p)
     {
         if (p.Regions.Count == 0) return null;
-        if (p.Loads.Any(l => l.Type != "gravity") || p.Constraints.Any(c => c.Type is "spring" or "disp")) return null;
-        var g = 9.81;
-        var layers = new List<(double Yb, double Yt, double Rho, double M)>();
+        if (p.Loads.Count == 0 || p.Loads.Any(l => l.Type != "gravity" || (l.Gx ?? 0) != 0 || l.Gy > 0)
+            || p.Constraints.Any(c => c.Type is "spring" or "line_spring" or "disp" or "displacement")
+            || p.StructMembers.Count != 0) return null;
+        var gravity = p.Loads.Select(l => (Regions: TclNodalLoads.TargetRegions(l), G: -(l.Gy ?? -9.81))).ToArray();
+        var layers = new List<(double Yb, double Yt, double UnitWeight, double M)>();
         double? x0 = null, x1 = null;
         foreach (var r in p.Regions)
         {
@@ -33,9 +35,10 @@ public static class TheoryService
             if (Math.Abs(Math.Abs(GeometryService.ShoelaceSigned(v)) - (b - a) * (yt - yb)) > 1e-9 * (b - a) * (yt - yb)) return null;
             if (x0 is double xa && (Math.Abs(xa - a) > 1e-9 || Math.Abs(x1!.Value - b) > 1e-9)) return null;
             x0 = a; x1 = b;
-            var m = p.Materials.FirstOrDefault(x => x.Id == r.MaterialId) ?? p.Materials.FirstOrDefault();
+            var m = p.Materials.FirstOrDefault(x => x.Id == r.MaterialId);
             if (m == null || m.Type != "ElasticIsotropic" || m.E is not double e || m.Nu is not double nu || m.Rho is not double rho) return null;
-            layers.Add((yb, yt, rho, e * (1 - nu) / ((1 + nu) * (1 - 2 * nu))));
+            var g = gravity.Where(l => l.Regions == null || l.Regions.Contains(r.Id)).Sum(l => l.G);
+            layers.Add((yb, yt, rho * g, e * (1 - nu) / ((1 + nu) * (1 - 2 * nu))));
         }
         layers.Sort((u, w) => w.Yt.CompareTo(u.Yt)); // 自上而下
         for (int i = 1; i < layers.Count; i++)
@@ -44,9 +47,9 @@ public static class TheoryService
         foreach (var l in layers)
         {
             var h = l.Yt - l.Yb;
-            u += (q * h + l.Rho * g * h * h / 2) / l.M;
-            q += l.Rho * g * h;
+            u += (q * h + l.UnitWeight * h * h / 2) / l.M;
+            q += l.UnitWeight * h;
         }
-        return u * 1000.0;
+        return u > 0 && double.IsFinite(u * 1000.0) ? u * 1000.0 : null;
     }
 }

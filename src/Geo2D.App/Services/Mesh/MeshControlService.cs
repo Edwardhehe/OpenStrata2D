@@ -363,17 +363,20 @@ public static class MeshControlService
         return sel.Concat(prev).Distinct().OrderBy(id => id).ToList();
     }
 
-    public static void BuildGroupMap(ProjectData p)
+    public static void BuildGroupMap(ProjectData p) => BuildGroupMap(p, p.MeshMap);
+
+    /// <summary>在指定的映射集合中构建网格组，以便剖分导入先构建再提交。</summary>
+    internal static void BuildGroupMap(ProjectData p, List<GeoMeshMap> map)
     {
-        p.MeshMap.RemoveAll(m => m.Dim == 3);
+        map.RemoveAll(m => m.Dim == 3);
         var gs = Groups(p);
         for (int i = 0; i < gs.Count; i++)
         {
             var nodes = new SortedSet<int>();
             foreach (var rid in gs[i].Regions)
-                if (p.MeshMap.FirstOrDefault(m => m.Dim == 2 && m.GeoId == rid) is { } m)
+                if (map.FirstOrDefault(m => m.Dim == 2 && m.GeoId == rid) is { } m)
                     foreach (var v in System.Text.Json.JsonSerializer.Deserialize<List<int>>(m.NodeIdsJson) ?? new()) nodes.Add(v);
-            p.MeshMap.Add(new GeoMeshMap { Dim = 3, GeoId = i + 1, NodeCount = nodes.Count, NodeIdsJson = System.Text.Json.JsonSerializer.Serialize(nodes) });
+            map.Add(new GeoMeshMap { Dim = 3, GeoId = i + 1, NodeCount = nodes.Count, NodeIdsJson = System.Text.Json.JsonSerializer.Serialize(nodes) });
         }
     }
 }

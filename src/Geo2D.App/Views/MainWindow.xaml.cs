@@ -440,8 +440,22 @@ public partial class MainWindow : Window
     private void Props_OnCellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
     {
         if (e.EditAction != DataGridEditAction.Commit || e.Row.Item is not PropertyItemViewModel p || p.IsReadOnly) return;
-        if (e.EditingElement is TextBox tb) p.Value = tb.Text;
+        if (FindVisualChild<TextBox>(e.EditingElement) is { } tb) p.Value = tb.Text;
+        else if (FindVisualChild<ComboBox>(e.EditingElement) is { } cb && cb.SelectedValue is string s) p.Value = s;
         if (p.Key is string key) p.Commit?.Invoke(key, p.Value);
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject? parent) where T : DependencyObject
+    {
+        if (parent == null) return null;
+        if (parent is T hit) return hit;
+        var n = VisualTreeHelper.GetChildrenCount(parent);
+        for (var i = 0; i < n; i++)
+        {
+            var found = FindVisualChild<T>(VisualTreeHelper.GetChild(parent, i));
+            if (found != null) return found;
+        }
+        return null;
     }
 }
 

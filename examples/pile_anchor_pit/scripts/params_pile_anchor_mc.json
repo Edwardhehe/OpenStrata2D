@@ -1,0 +1,1266 @@
+{
+  "g": 9.81,
+  "materials": [
+    {
+      "id": 1,
+      "name": "杂填土-MC",
+      "type": "MohrCoulomb",
+      "E": 8000000.0,
+      "nu": 0.32,
+      "rho": 1800.0,
+      "c": 10000.0,
+      "phi": 15.0,
+      "psi": 0.0,
+      "k0": null
+    },
+    {
+      "id": 2,
+      "name": "粉质黏土-MC",
+      "type": "MohrCoulomb",
+      "E": 20000000.0,
+      "nu": 0.33,
+      "rho": 1900.0,
+      "c": 25000.0,
+      "phi": 20.0,
+      "psi": 0.0,
+      "k0": null
+    },
+    {
+      "id": 3,
+      "name": "中砂-MC",
+      "type": "MohrCoulomb",
+      "E": 40000000.0,
+      "nu": 0.3,
+      "rho": 2000.0,
+      "c": 2000.0,
+      "phi": 32.0,
+      "psi": 0.0,
+      "k0": null
+    },
+    {
+      "id": 4,
+      "name": "强风化岩-MC",
+      "type": "MohrCoulomb",
+      "E": 120000000.0,
+      "nu": 0.26,
+      "rho": 2200.0,
+      "c": 80000.0,
+      "phi": 35.0,
+      "psi": 0.0,
+      "k0": 0.45
+    }
+  ],
+  "regions": [
+    {
+      "id": 1,
+      "name": "exc1",
+      "outer": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": "exc1"
+    },
+    {
+      "id": 2,
+      "name": "exc2_fill",
+      "outer": [
+        6,
+        7,
+        1,
+        8
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": "exc2"
+    },
+    {
+      "id": 3,
+      "name": "exc2_clay",
+      "outer": [
+        9,
+        10,
+        11,
+        6,
+        12
+      ],
+      "holes": [],
+      "material_id": 2,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": "exc2"
+    },
+    {
+      "id": 4,
+      "name": "exc3",
+      "outer": [
+        13,
+        14,
+        9,
+        15
+      ],
+      "holes": [],
+      "material_id": 2,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": "exc3"
+    },
+    {
+      "id": 5,
+      "name": "pit_clay_keep",
+      "outer": [
+        16,
+        17,
+        13,
+        18
+      ],
+      "holes": [],
+      "material_id": 2,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    },
+    {
+      "id": 6,
+      "name": "pit_sand_keep",
+      "outer": [
+        19,
+        20,
+        16,
+        21
+      ],
+      "holes": [],
+      "material_id": 3,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    },
+    {
+      "id": 7,
+      "name": "right_fill",
+      "outer": [
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        3,
+        2,
+        7
+      ],
+      "holes": [],
+      "material_id": 1,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    },
+    {
+      "id": 8,
+      "name": "right_clay",
+      "outer": [
+        28,
+        29,
+        23,
+        22,
+        11,
+        10,
+        14,
+        17
+      ],
+      "holes": [],
+      "material_id": 2,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    },
+    {
+      "id": 9,
+      "name": "right_sand",
+      "outer": [
+        30,
+        31,
+        28,
+        20
+      ],
+      "holes": [],
+      "material_id": 3,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    },
+    {
+      "id": 10,
+      "name": "rock_base",
+      "outer": [
+        32,
+        33,
+        30,
+        19,
+        34
+      ],
+      "holes": [],
+      "material_id": 4,
+      "geom_type": "polygon",
+      "x0": null,
+      "y0": null,
+      "width": null,
+      "height": null,
+      "polygon": null,
+      "water_table_y": null,
+      "mesh_lc": null,
+      "element_type": null,
+      "mesh_group": null
+    }
+  ],
+  "boundaries": [],
+  "loads": [
+    {
+      "id": 1,
+      "name": "自重",
+      "type": "gravity",
+      "case_id": 1,
+      "target": "*",
+      "gx": null,
+      "gy": -9.81,
+      "q1": null,
+      "q2": null,
+      "direction": "normal",
+      "dx": null,
+      "dy": null,
+      "fx": null,
+      "fy": null,
+      "kh": null,
+      "kv": null,
+      "water_y": null,
+      "gamma_w": null,
+      "mz": null
+    },
+    {
+      "id": 2,
+      "name": "坑外条形超载20kPa",
+      "type": "edge_pressure",
+      "case_id": 2,
+      "target": "E26",
+      "gx": null,
+      "gy": null,
+      "q1": 20000.0,
+      "q2": 20000.0,
+      "direction": "normal",
+      "dx": null,
+      "dy": null,
+      "fx": null,
+      "fy": null,
+      "kh": null,
+      "kv": null,
+      "water_y": null,
+      "gamma_w": null,
+      "mz": null
+    }
+  ],
+  "constraints": [
+    {
+      "id": 1,
+      "name": "底边固定",
+      "target": "BOX",
+      "type": "fixed",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": [
+        -1.0,
+        -20.01,
+        31.0,
+        -19.99
+      ]
+    },
+    {
+      "id": 2,
+      "name": "左边法向约束",
+      "target": "BOX",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": [
+        -0.01,
+        -21.0,
+        0.01,
+        1.0
+      ]
+    },
+    {
+      "id": 3,
+      "name": "右边法向约束",
+      "target": "BOX",
+      "type": "fix_ux",
+      "ux": null,
+      "uy": null,
+      "kx": null,
+      "ky": null,
+      "case_id": null,
+      "box": [
+        29.99,
+        -21.0,
+        30.01,
+        1.0
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "name": "自重",
+      "stage": 1
+    },
+    {
+      "id": 2,
+      "name": "超载",
+      "stage": 1
+    }
+  ],
+  "combos": [],
+  "solve_target": "all",
+  "mesh": {
+    "lc": 1.5,
+    "nx": null,
+    "ny": null,
+    "element_type": "quad"
+  },
+  "points": [
+    {
+      "id": 1,
+      "x": 8.0,
+      "y": 0.0
+    },
+    {
+      "id": 2,
+      "x": 8.0,
+      "y": -1.5
+    },
+    {
+      "id": 3,
+      "x": 8.0,
+      "y": -2.0
+    },
+    {
+      "id": 4,
+      "x": 8.0,
+      "y": -3.0
+    },
+    {
+      "id": 5,
+      "x": 8.0,
+      "y": -3.5
+    },
+    {
+      "id": 6,
+      "x": 8.0,
+      "y": -4.0
+    },
+    {
+      "id": 7,
+      "x": 8.0,
+      "y": -6.0
+    },
+    {
+      "id": 8,
+      "x": 8.0,
+      "y": -8.0
+    },
+    {
+      "id": 9,
+      "x": 8.0,
+      "y": -14.0
+    },
+    {
+      "id": 10,
+      "x": 12.829629,
+      "y": -2.794095
+    },
+    {
+      "id": 11,
+      "x": 13.598076,
+      "y": -3.0
+    },
+    {
+      "id": 12,
+      "x": 22.488887,
+      "y": -5.382286
+    },
+    {
+      "id": 13,
+      "x": 12.829629,
+      "y": -4.794095
+    },
+    {
+      "id": 14,
+      "x": 22.488887,
+      "y": -7.382286
+    },
+    {
+      "id": 15,
+      "x": 0,
+      "y": -2
+    },
+    {
+      "id": 16,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 17,
+      "x": 0,
+      "y": -3
+    },
+    {
+      "id": 18,
+      "x": 0,
+      "y": -4
+    },
+    {
+      "id": 19,
+      "x": 0,
+      "y": -6
+    },
+    {
+      "id": 20,
+      "x": 0,
+      "y": -8
+    },
+    {
+      "id": 21,
+      "x": 0,
+      "y": -14
+    },
+    {
+      "id": 22,
+      "x": 30.0,
+      "y": -3
+    },
+    {
+      "id": 23,
+      "x": 30.0,
+      "y": 0
+    },
+    {
+      "id": 24,
+      "x": 19.0,
+      "y": 0
+    },
+    {
+      "id": 25,
+      "x": 9.0,
+      "y": 0
+    },
+    {
+      "id": 26,
+      "x": 30.0,
+      "y": -8
+    },
+    {
+      "id": 27,
+      "x": 30.0,
+      "y": -14
+    },
+    {
+      "id": 28,
+      "x": 0,
+      "y": -20.0
+    },
+    {
+      "id": 29,
+      "x": 30.0,
+      "y": -20.0
+    }
+  ],
+  "edges": [
+    {
+      "id": 1,
+      "kind": "line",
+      "start": 15,
+      "end": 3,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 2,
+      "kind": "line",
+      "start": 3,
+      "end": 2,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 3,
+      "kind": "line",
+      "start": 2,
+      "end": 1,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 4,
+      "kind": "line",
+      "start": 1,
+      "end": 16,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": 0.7,
+      "seed_bias": null
+    },
+    {
+      "id": 5,
+      "kind": "line",
+      "start": 16,
+      "end": 15,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 6,
+      "kind": "line",
+      "start": 17,
+      "end": 4,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 7,
+      "kind": "line",
+      "start": 4,
+      "end": 3,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 8,
+      "kind": "line",
+      "start": 15,
+      "end": 17,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 9,
+      "kind": "line",
+      "start": 18,
+      "end": 6,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 10,
+      "kind": "line",
+      "start": 6,
+      "end": 5,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 11,
+      "kind": "line",
+      "start": 5,
+      "end": 4,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 12,
+      "kind": "line",
+      "start": 17,
+      "end": 18,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 13,
+      "kind": "line",
+      "start": 19,
+      "end": 7,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 14,
+      "kind": "line",
+      "start": 7,
+      "end": 6,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 15,
+      "kind": "line",
+      "start": 18,
+      "end": 19,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 16,
+      "kind": "line",
+      "start": 20,
+      "end": 8,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 17,
+      "kind": "line",
+      "start": 8,
+      "end": 7,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 18,
+      "kind": "line",
+      "start": 19,
+      "end": 20,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 19,
+      "kind": "line",
+      "start": 21,
+      "end": 9,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 20,
+      "kind": "line",
+      "start": 9,
+      "end": 8,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 21,
+      "kind": "line",
+      "start": 20,
+      "end": 21,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 22,
+      "kind": "line",
+      "start": 4,
+      "end": 11,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 23,
+      "kind": "line",
+      "start": 11,
+      "end": 22,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 24,
+      "kind": "line",
+      "start": 22,
+      "end": 23,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 25,
+      "kind": "line",
+      "start": 23,
+      "end": 24,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": 0.7,
+      "seed_bias": null
+    },
+    {
+      "id": 26,
+      "kind": "line",
+      "start": 24,
+      "end": 25,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": 0.7,
+      "seed_bias": null
+    },
+    {
+      "id": 27,
+      "kind": "line",
+      "start": 25,
+      "end": 1,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": 0.7,
+      "seed_bias": null
+    },
+    {
+      "id": 28,
+      "kind": "line",
+      "start": 8,
+      "end": 26,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 29,
+      "kind": "line",
+      "start": 26,
+      "end": 22,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 30,
+      "kind": "line",
+      "start": 9,
+      "end": 27,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 31,
+      "kind": "line",
+      "start": 27,
+      "end": 26,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 32,
+      "kind": "line",
+      "start": 28,
+      "end": 29,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 33,
+      "kind": "line",
+      "start": 29,
+      "end": 27,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 34,
+      "kind": "line",
+      "start": 21,
+      "end": 28,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 35,
+      "kind": "line",
+      "start": 2,
+      "end": 10,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 36,
+      "kind": "line",
+      "start": 10,
+      "end": 11,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 37,
+      "kind": "line",
+      "start": 11,
+      "end": 12,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 38,
+      "kind": "line",
+      "start": 5,
+      "end": 13,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    },
+    {
+      "id": 39,
+      "kind": "line",
+      "start": 13,
+      "end": 14,
+      "cx": null,
+      "cy": null,
+      "name": null,
+      "seed_count": null,
+      "seed_size": null,
+      "seed_bias": null
+    }
+  ],
+  "embedded_lines": [
+    {
+      "id": 1,
+      "edge_id": 36,
+      "region_id": 7,
+      "kind": "anchor"
+    },
+    {
+      "id": 2,
+      "edge_id": 37,
+      "region_id": 8,
+      "kind": "anchor"
+    },
+    {
+      "id": 3,
+      "edge_id": 39,
+      "region_id": 8,
+      "kind": "anchor"
+    }
+  ],
+  "structs": [
+    {
+      "id": 1,
+      "name": "支护桩_D0.8@1.2",
+      "type": "pile",
+      "element": "beam",
+      "E": 30000000000.0,
+      "D": 0.8,
+      "A": 0.4188790204786391,
+      "I": 0.016755160819145565,
+      "spacing": 1.2,
+      "edges": [
+        3,
+        2,
+        7,
+        11,
+        10,
+        14,
+        17,
+        20
+      ],
+      "chain": null,
+      "prestress": 0.0,
+      "bond": [],
+      "k": null,
+      "interface": "bonded",
+      "fix_start": "free",
+      "fix_end": "free",
+      "group": null
+    },
+    {
+      "id": 2,
+      "name": "锚杆1(-1.5m)",
+      "type": "anchor",
+      "element": "truss",
+      "E": 195000000000.0,
+      "A": 0.00056,
+      "I": 0.0,
+      "spacing": 1.5,
+      "free_length": 5.0,
+      "prestress": 75000.0,
+      "edges": [
+        35
+      ],
+      "bond": [
+        36,
+        37
+      ],
+      "chain": null,
+      "k": null,
+      "interface": "bonded",
+      "fix_start": "free",
+      "fix_end": "free",
+      "group": null
+    },
+    {
+      "id": 3,
+      "name": "锚杆2(-3.5m)",
+      "type": "anchor",
+      "element": "truss",
+      "E": 195000000000.0,
+      "A": 0.00056,
+      "I": 0.0,
+      "spacing": 1.5,
+      "free_length": 5.0,
+      "prestress": 75000.0,
+      "edges": [
+        38
+      ],
+      "bond": [
+        39
+      ],
+      "chain": null,
+      "k": null,
+      "interface": "bonded",
+      "fix_start": "free",
+      "fix_end": "free",
+      "group": null
+    }
+  ],
+  "refinements": [],
+  "analysis": "staged",
+  "stages": {
+    "init": {
+      "method": "k0"
+    },
+    "list": [
+      {
+        "id": 1,
+        "name": "初始地应力",
+        "seq": 0,
+        "reset_disp": true,
+        "water_y": null,
+        "steps": 1,
+        "items": []
+      },
+      {
+        "id": 2,
+        "name": "激活围护桩",
+        "seq": 1,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 10,
+        "items": [
+          {
+            "kind": "struct",
+            "target_id": 1,
+            "target_name": null,
+            "action": "activate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "name": "坑外超载",
+        "seq": 2,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 10,
+        "items": [
+          {
+            "kind": "load",
+            "target_id": 2,
+            "target_name": null,
+            "action": "activate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "name": "第一层开挖至-2m",
+        "seq": 3,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 20,
+        "items": [
+          {
+            "kind": "region",
+            "target_id": 1,
+            "target_name": null,
+            "action": "deactivate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "name": "第一道锚杆+预加力",
+        "seq": 4,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 10,
+        "items": [
+          {
+            "kind": "struct",
+            "target_id": 2,
+            "target_name": null,
+            "action": "activate",
+            "value": 50000.0
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "name": "第二层开挖至-4m",
+        "seq": 5,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 20,
+        "items": [
+          {
+            "kind": "region",
+            "target_id": 2,
+            "target_name": null,
+            "action": "deactivate",
+            "value": null
+          },
+          {
+            "kind": "region",
+            "target_id": 3,
+            "target_name": null,
+            "action": "deactivate",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "name": "第二道锚杆+预加力",
+        "seq": 6,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 10,
+        "items": [
+          {
+            "kind": "struct",
+            "target_id": 3,
+            "target_name": null,
+            "action": "activate",
+            "value": 50000.0
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "name": "第三层开挖至-6m",
+        "seq": 7,
+        "reset_disp": false,
+        "water_y": null,
+        "steps": 20,
+        "items": [
+          {
+            "kind": "region",
+            "target_id": 4,
+            "target_name": null,
+            "action": "deactivate",
+            "value": null
+          }
+        ]
+      }
+    ]
+  }
+}

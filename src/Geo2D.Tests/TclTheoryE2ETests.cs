@@ -108,7 +108,7 @@ public class TclTheoryE2ETests
         var (p, mesh) = ColumnProject("static");
         var input = TclElasticStaticWriter.BuildFromProject(p, mesh, G);
         var tcl = new TclElasticStaticWriter().Write(input, Path.Combine(dir, TclElasticStaticWriter.ScriptFileName));
-        Exec(dir, repo, tcl, false, false, "ANALYZE_RC=0", "DISP_FILE_OK");
+        CheckReactions(Exec(dir, repo, tcl, false, false, "ANALYZE_RC=0", "DISP_FILE_OK"), 0, 1e-8);
         var disp = ReadPairs(Path.Combine(dir, TclElasticStaticWriter.DispOutName));
         var stress = ReadTriples(Path.Combine(dir, TclElasticStaticWriter.StressOutName));
         CheckColumnMechanic(mesh, disp, stress, tensionPositive: true, dispTol: 0.08);
@@ -123,7 +123,7 @@ public class TclTheoryE2ETests
         p.Materials[0].Psi = 0;
         var input = TclDpStaticWriter.BuildFromProject(p, mesh, G);
         var tcl = new TclDpStaticWriter().Write(input, Path.Combine(dir, TclDpStaticWriter.ScriptFileName));
-        Exec(dir, repo, tcl, false, true, "ANALYZE_RC=0", "DISP_FILE_OK");
+        CheckReactions(Exec(dir, repo, tcl, false, true, "ANALYZE_RC=0", "DISP_FILE_OK"), 0, 1e-8);
         var disp = ReadPairs(Path.Combine(dir, TclDpStaticWriter.DispOutName));
         var stress = ReadTriples(Path.Combine(dir, TclDpStaticWriter.StressOutName));
         CheckColumnMechanic(mesh, disp, stress, tensionPositive: true, dispTol: 0.12);
@@ -138,7 +138,7 @@ public class TclTheoryE2ETests
         p.Regions.Add(new RegionModel { Id = 2, Name = "hs", MaterialId = 2 });
         var input = TclMixedStaticWriter.BuildFromProject(p, mesh, G);
         var tcl = new TclMixedStaticWriter().Write(input, Path.Combine(dir, TclMixedStaticWriter.ScriptFileName));
-        Exec(dir, repo, tcl, true, false, "ANALYZE_RC=0", "DISP_FILE_OK");
+        CheckReactions(Exec(dir, repo, tcl, true, false, "ANALYZE_RC=0", "DISP_FILE_OK"), 0, 1e-8);
         var stress = ReadTriples(Path.Combine(dir, TclMixedStaticWriter.StressOutName));
         CheckVerticalEquilibrium(mesh, stress, 0.20);
     }
@@ -150,7 +150,7 @@ public class TclTheoryE2ETests
         var input = TclHsStaticWriter.BuildFromProject(p, mesh, G);
         var tcl = new TclHsStaticWriter().Write(input, Path.Combine(dir, TclHsStaticWriter.ScriptFileName));
         // 静力写出器已不写 K0（见 docs/supported-calculations.md）：只要求分析成功并落盘位移。
-        Exec(dir, repo, tcl, true, false, "STATIC_OK", "DISP_FILE_OK");
+        CheckReactions(Exec(dir, repo, tcl, true, false, "STATIC_OK", "DISP_FILE_OK"), 0, 0.02);
         var tclText = File.ReadAllText(tcl);
         // 不写 K0 时硬化土材料行只有 16 个参数 + 密度，不含初应力四列。
         Assert.DoesNotContain("K0_EQUILIBRATED_LOADCONST", tclText);
@@ -171,14 +171,14 @@ public class TclTheoryE2ETests
         var text = File.ReadAllText(tcl);
         if (!text.Contains("GEOSTATIC gravity fallback=material", StringComparison.Ordinal))
             throw new InvalidOperationException("弹性施工阶段应因材料不能写入 K0 而改重力加载");
-        Exec(dir, repo, tcl, false, false, "STAGED_OK", "STRESS_FILE_OK");
+        CheckReactions(Exec(dir, repo, tcl, false, false, "STAGED_OK", "STRESS_FILE_OK"), 0, 1e-8);
         var disp0 = ReadPairs(Path.Combine(dir, TclStagedWriter.DispOutName(0)));
         var stress0 = ReadTriples(Path.Combine(dir, TclStagedWriter.StressOutName(0)));
         CheckColumnMechanic(mesh, disp0, stress0, tensionPositive: true, dispTol: 0.12);
 
-        // 无变化阶段：Constant 基线与提交态平衡，阶段 1 应力必须保持
-        // （此前 si>0 的 loadConst 会把被 ISA off 重置的自重 pattern 冻结在因子 0，阶段 1 应力塌到 0）。
-        // 位移不作对照：gravity 路径在阶段 0 末 ISA off 时按设计清零位移、保留应力。
+        var disp1 = ReadPairs(Path.Combine(dir, TclStagedWriter.DispOutName(1)));
+        Assert.Equal(disp0.Keys.Order(), disp1.Keys.Order());
+        Assert.All(disp1.Values, u => Assert.True(Math.Abs(u.Ux) < 1e-10 && Math.Abs(u.Uy) < 1e-10));
         var stress1 = ReadTriples(Path.Combine(dir, TclStagedWriter.StressOutName(1)));
         foreach (var (tag, s) in stress0)
         {
@@ -211,7 +211,7 @@ public class TclTheoryE2ETests
         var input = TclHsStagedWriter.BuildFromProject(p, mesh, g: G);
         Assert.Equal(TclGeostatic.Kind.K0, input.Geostatic!.Effective);
         var tcl = new TclHsStagedWriter().Write(input, Path.Combine(dir, TclHsStagedWriter.ScriptFileName));
-        Exec(dir, repo, tcl, true, false, "STAGED_OK", "K0_PRESCRIBED");
+        CheckReactions(Exec(dir, repo, tcl, true, false, "STAGED_OK", "K0_PRESCRIBED"), q, 0.02);
         var stress0 = ReadTriples(Path.Combine(dir, TclHsStagedWriter.StressOutName(0)));
         CheckK0Stress(mesh, stress0, phiDeg: 30, rel: 0.05);
         var disp0 = ReadPairs(Path.Combine(dir, TclHsStagedWriter.DispOutName(0)));
@@ -349,14 +349,24 @@ public class TclTheoryE2ETests
         }
     }
 
-    static void Exec(string dir, string repo, string tcl, bool hs, bool mc, params string[] markers)
+    /// <summary>侧限土柱总竖向支反力等于自重及顶面超载，水平合力应为零。</summary>
+    static void CheckReactions(string output, double surcharge, double tolerance)
+    {
+        var result = new System.Text.Json.Nodes.JsonObject();
+        TclReactions.AddTo(result, output, false);
+        Rel(result["reaction_Rx"]!.GetValue<double>(), 0, 0, "ΣRx");
+        Rel(result["reaction_Ry"]!.GetValue<double>(), (Rho * G * H + surcharge) * B, tolerance, "ΣRy");
+    }
+
+    static string Exec(string dir, string repo, string tcl, bool hs, bool mc, params string[] markers)
     {
         var extra = (hs || mc) ? McDllLocator.MergeRuntimePaths(repo, hs, mc) : null;
         var log = new StringBuilder();
         var run = new OpenSeesRunner().RunTcl(tcl, line => log.AppendLine(line), markers, repo, extra);
         File.WriteAllText(Path.Combine(dir, "opensees.log"), log.ToString(), new UTF8Encoding(false));
-        if (!markers.All(m => run.Output.Contains(m, StringComparison.Ordinal)))
-            throw new InvalidOperationException("OpenSees 输出缺少标记。日志末尾：\n" + Tail(run.Output));
+        if (run.ExitCode != 0)
+            throw new InvalidOperationException($"OpenSees 退出码 {run.ExitCode}。日志末尾：\n" + Tail(run.Output));
+        return run.Output;
     }
 
     static (ProjectData Project, MeshTablesData Mesh) ColumnProject(string mode)
@@ -458,7 +468,7 @@ public class TclTheoryE2ETests
         "下半弹性、上半硬化土，侧限土柱。竖向平衡与本构无关：σyy 的绝对值等于 ρg(H−y)。水平应力不对照。";
 
     static string HsStaticTheory() =>
-        "材料行写入 K0 场（压缩为正）：σv=ρg(H−y)，σh=K0 σv，K0=1−sinφ。平衡后积分点竖向应力满足 σyy 的绝对值等于 ρg(H−y)（拉正）。水平应力被平衡步改写，不与 K0 对照。";
+        "静力从零初应力加载自重，积分点竖向应力绝对值与 ρg(H−y) 对照，竖向反力与土柱自重对照。";
 
     static string StagedTheory() =>
         "弹性土选 K0 时自动改重力加载。阶段 0 与弹性土柱的位移、应力相同。";

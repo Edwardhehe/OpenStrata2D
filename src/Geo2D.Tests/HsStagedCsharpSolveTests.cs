@@ -211,6 +211,55 @@ public class HsStagedCsharpSolveTests
         }
     }
 
+    /// <summary>保持土网格及外荷载不变，单独拆除受力锚杆或支座也要先求平衡再输出。</summary>
+    [Theory]
+    [InlineData("anchor", "remove element")]
+    [InlineData("fix", "remove sp 4 2")]
+    [InlineData("spring", "remove element")]
+    public void Write_RemoveSupportAlone_AnalyzesOnceBeforeResults(string kind, string removal)
+    {
+        var (p, mesh) = MiniTwoStageHsNoExcavate();
+        if (kind == "anchor")
+        {
+            p.StructTemplates.Add(new StructTemplate
+            {
+                Id = 1, Name = "anchor", Type = "anchor", E = 195e9, A = 5e-4, Spacing = 1, Prestress = 10000
+            });
+            p.StructMembers.Add(new StructMember
+            {
+                Id = 1, Name = "A1", TemplateId = 1, ChainJson = "[[0,1],[1,1]]"
+            });
+        }
+        var input = TclHsStagedWriter.BuildFromProject(p, mesh);
+        input.Stages[1].NSteps = 7;
+        switch (kind)
+        {
+            case "anchor":
+                input.Stages[0].ActiveStructs.Add(1);
+                input.Stages[1].ActiveStructs.Clear();
+                break;
+            case "fix": input.Stages[0].Fix[4] = (1, 1); break;
+            case "spring": input.Stages[0].Springs.Add((4, 0, 1e6)); break;
+        }
+        var path = Path.GetTempFileName();
+        try
+        {
+            new TclHsStagedWriter().Write(input, path);
+            var tcl = File.ReadAllText(path);
+            var stage = tcl[tcl.IndexOf("STAGE_SOLVE=1:", StringComparison.Ordinal)..];
+            var beforeResults = stage[..stage.IndexOf("STAGE_BEGIN=1:", StringComparison.Ordinal)];
+            var removeAt = beforeResults.IndexOf(removal, StringComparison.Ordinal);
+            Assert.True(removeAt >= 0);
+            Assert.True(beforeResults.IndexOf("set ok [analyze 7]", StringComparison.Ordinal) > removeAt);
+            Assert.Single(beforeResults.Split('\n'), l => l.Contains("[analyze "));
+            Assert.Contains("algorithm Newton", beforeResults);
+            Assert.Contains("if {$ok != 0} { exit $ok }", beforeResults);
+            Assert.DoesNotContain("ANALYZE_SUBDIVIDE", tcl);
+            Assert.DoesNotContain("_geo2d_dLam", tcl);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void Write_WithWall_ExcavateUsesMixedNdfSolver()
     {
@@ -240,6 +289,8 @@ public class HsStagedCsharpSolveTests
             Assert.Contains(TclMixedDof.MixedNumbererLine, tcl);
             Assert.DoesNotContain("system FullGeneral", tcl);
             Assert.Contains(TclMixedDof.PenaltyLine, tcl);
+            Assert.Contains("test=NormUnbalance tol=1.0e3 iter=200", tcl);
+            Assert.Contains(TclMixedDof.MixedTestLine, tcl);
             Assert.Contains("elasticBeamColumn", tcl);
             Assert.Contains("setNodeDisp", tcl);
             Assert.Contains("-commit", tcl);
@@ -274,12 +325,15 @@ public class HsStagedCsharpSolveTests
                 File.WriteAllText(Path.Combine(dir, HsStagedCsharpSolve.StressOutName(si)),
                     "1 -8000 -16000 0\n");
             }
-            HsStagedCsharpSolve.WriteResultFiles(p, mesh, input, dir);
+            var srm = new StagedSrmCoupling.Result { StageIndex = 0, StageName = "init", Fs = 1.1 };
+            HsStagedCsharpSolve.WriteResultFiles(p, mesh, input, dir, srmResults: [srm]);
             var res = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "result.json")))!.AsObject();
             Assert.Equal(HsStagedCsharpSolve.SolverId, res["solver"]!.GetValue<string>());
             Assert.Equal("staged", res["analysis"]!.GetValue<string>());
             Assert.True(File.Exists(Path.Combine(dir, "post.json")));
             var post = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "post.json")))!.AsObject();
+            Assert.Equal(1.1, res["srm_coupled"]![0]!["Fs"]!.GetValue<double>());
+            Assert.True(JsonNode.DeepEquals(res["srm_coupled"], post["srm_coupled"]));
             var gp0 = post["targets"]!["stage:0"]!["gp"]!["1"]!.AsArray();
             Assert.Equal(-16000, gp0[0]![3]!.GetValue<double>(), 6);
             Assert.NotNull(gp0[0]![5]);

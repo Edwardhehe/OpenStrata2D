@@ -61,10 +61,18 @@ public static class TclNodalLoads
         }
     }
 
-    /// <summary>
-    /// 自重 / 体力 → 等效节点力。静力 Writer 尊重荷载 Target 的 R* 过滤；
-    /// 施工阶段传 <paramref name="activeElementTags"/> 且 <paramref name="honorLoadTargetRegions"/>=false。
-    /// </summary>
+    /// <summary>静力和施工共用工程库的多目标语法，返回 null 代表全域，非法目标不得扩大到全域。</summary>
+    internal static HashSet<long>? TargetRegions(LoadModel load)
+    {
+        var targets = ProjectDbService.ParseTargets(load.Target);
+        if (targets.Count == 0 && string.IsNullOrWhiteSpace(load.Target)) return null;
+        if (targets.Count == 0 || targets.Any(t => t.Kind is not ("all" or "region")))
+            throw new InvalidOperationException(Loc.Get("Load.Err.Target", load.Name, load.Type, load.Target));
+        if (targets.Any(t => t.Kind == "all")) return null;
+        return targets.Select(t => t.Id!.Value).ToHashSet();
+    }
+
+    /// <summary>自重 / 体力 → 等效节点力。默认按目标区域过滤，施工阶段另走单元体力。</summary>
     public static void ApplyGravity(
         IDictionary<int, double> loadsFx,
         IDictionary<int, double> loadsFy,
@@ -95,23 +103,7 @@ public static class TclNodalLoads
                 && !string.Equals(ld.Type, "body", StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            HashSet<long>? regionFilter = null;
-            if (honorLoadTargetRegions)
-            {
-                var target = (ld.Target ?? "*").Trim();
-                if (target.Length > 0 && target != "*")
-                {
-                    regionFilter = new HashSet<long>();
-                    foreach (var part in target.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
-                    {
-                        var s = part.Trim();
-                        if (s.StartsWith("R", StringComparison.OrdinalIgnoreCase)
-                            && long.TryParse(s.AsSpan(1), out var rid))
-                            regionFilter.Add(rid);
-                    }
-                    if (regionFilter.Count == 0) regionFilter = null;
-                }
-            }
+            var regionFilter = honorLoadTargetRegions ? TargetRegions(ld) : null;
 
             foreach (var (_, conn, rid) in ownerCells)
             {

@@ -304,20 +304,21 @@ public sealed partial class MeshToolViewModel : ToolViewModel
                 : "[mesh] 无选中面：全部一次剖分");
         }
         var logMark = Main.Log.Length;
+        bool completed;
         try
         {
-            await Main.MeshAsync();
+            completed = await Main.MeshProjectAsync();
         }
         finally
         {
             if (Main.Project != null) Main.Project.MeshRegionFilter = null;
         }
         var newLog = Main.Log.Length > logMark ? Main.Log[logMark..] : "";
-        if (newLog.Contains("[error]", StringComparison.OrdinalIgnoreCase))
+        if (!completed)
         {
             var errLine = newLog.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .LastOrDefault(l => l.Contains("[error]", StringComparison.OrdinalIgnoreCase));
-            Hint = errLine ?? Loc.Get("Mesh.Gts.MeshDone");
+            Hint = errLine ?? Loc.Get("Err.MeshFailed");
         }
         else
             Hint = Loc.Get("Mesh.Gts.MeshDone");

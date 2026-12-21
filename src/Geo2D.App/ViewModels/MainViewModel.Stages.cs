@@ -373,10 +373,19 @@ public partial class MainViewModel
                 WorkTabIndex = int.Parse(a[0]);
                 AppendLog($"[draw-script] 工作步 {WorkTabIndex}");
                 return true;
-            case "iface": // iface <模板名> bonded|spring
+            case "iface": // iface <模板名> bonded|spring|contact [mu= kn= kt=]（kn/kt 为 N/m³）
             {
                 var t = StructTemplates.First(x => x.Name == a[0] || x.Type == a[0]);
-                t.Interface = a[1].Equals("spring", StringComparison.OrdinalIgnoreCase) ? "spring" : "bonded";
+                if (!StructInterface.TryCanonical(a[1], out var canon, out var err))
+                    throw new InvalidOperationException(err);
+                if (canon == StructInterface.Contact)
+                    ContactGuard.ThrowIfNotBeam(t);
+                t.Interface = canon;
+                if (kv.TryGetValue("mu", out var muText) && NumericText.TryParse(muText, out var mu)) t.ContactMu = mu;
+                if (kv.TryGetValue("kn", out var knText) && NumericText.TryParse(knText, out var kn)) t.ContactKn = kn;
+                if (kv.TryGetValue("kt", out var ktText) && NumericText.TryParse(ktText, out var kt)) t.ContactKt = kt;
+                if (kv.TryGetValue("mu0", out var mu0))
+                    t.ContactIgnoreFrictionInit = mu0.Trim() is not ("0" or "false");
                 AppendLog($"[draw-script] 模板 {t.Name} interface={t.Interface}");
                 return true;
             }
@@ -505,6 +514,7 @@ public partial class MainViewModel
             else if (kb.TryGetProperty("ratio_dev_max", out _))
                 sb.Append($"\nK0 初始应力校核：|σh/σv − K0| max = {G(kb, "ratio_dev_max"):E1}，偏差 max = {G(kb, "dev_max_kpa"):E1} kPa（{G(kb, "n_elem"):F0} 单元）");
         }
+        sb.Append(ReactionSummary(root, staged: true));
         ResultText = sb.ToString();
         AppendLog("[result] " + ResultText.Replace("\n", " | "));
         StatusText = Loc.Get("Status.Staged", root.GetProperty("stages").GetArrayLength());

@@ -79,7 +79,7 @@ public class FinalConclusionVerifyTests
         var tcl = Norm(WriteHs(TclHsStagedWriter.BuildFromProject(p, mesh)));
         var s0 = Slice(tcl, "STAGE_SOLVE=0:");
         var s1 = Slice(tcl, "STAGE_SOLVE=1:");
-        Assert.Contains("STAGE_SOLVE=0:初始 test=NormDispIncr tol=0.0001 iter=100", s0);
+        Assert.Contains(@"STAGE_SOLVE=0:\u521d\u59cb test=NormDispIncr tol=0.0001 iter=100", s0);
         Assert.True(Index(s0, "STAGE_SOLVE=0:") < Index(s0, "set ok [analyze"));
         Assert.True(Index(s0, "set ok [analyze") < Index(s0, "STAGE_BEGIN=0:"));
         Assert.True(Index(s0, "STAGE_BEGIN=0:") < Index(s0, "open \"hs_stage_0_disp.out\""));
@@ -264,7 +264,8 @@ public class FinalConclusionVerifyTests
         Assert.Equal(2, states[1].ChangeMat[1]);
         Assert.Empty(states[0].ChangeMat);
         var tcl = Norm(WriteStaged(TclStagedWriter.BuildFromProject(p, mesh)));
-        Assert.Contains("nDMaterial InitialStateAnalysisWrapper 1 100001", tcl);
+        Assert.Contains("nDMaterial ElasticIsotropic 1 ", tcl);
+        Assert.Contains("GRAVITY_DISP_BASELINE", tcl);
         Assert.DoesNotContain("ElasticIsotropic 2 ", tcl);
         Assert.DoesNotContain("100002", tcl);
 
@@ -355,7 +356,7 @@ public class FinalConclusionVerifyTests
 
         var hs = TclHsStagedWriter.BuildFromProject(Hs().Project, Hs().Mesh);
         Assert.Equal(8, hs.Stages[1].NSteps);
-        Assert.Contains("set _geo2d_n 8", Norm(WriteHs(hs)));
+        Assert.Contains("set ok [analyze 8]", Norm(WriteHs(hs)));
 
         var stagedSrc = File.ReadAllText(Src("Geo2D.App", "Services", "Tcl", "TclStagedWriter.cs"));
         var stageSrc = File.ReadAllText(Src("Geo2D.App", "Models", "StageModels.cs"));
@@ -450,7 +451,7 @@ public class FinalConclusionVerifyTests
         Assert.Equal(2, Regex.Matches(general, @"set ok \[analyze").Count);
     }
 
-    /// <summary>3 结构报错、无阶段、非硬化土材料，三句与源码字面一致。</summary>
+    /// <summary>两个写出器都应指出缺失模板的构件及模板编号。</summary>
     [Fact]
     public void S3_ErrorText_IsTwoStructSentences()
     {
@@ -474,12 +475,12 @@ public class FinalConclusionVerifyTests
         var (g, gMesh) = Elastic();
         g.StructMembers.Add(new StructMember { Id = 1, Name = "W", TemplateId = 9 });
         var staged = Assert.Throws<InvalidOperationException>(() => TclStagedWriter.BuildFromProject(g, gMesh));
-        Assert.Equal("结构含不支持界面等，本步 staged Tcl 不支持；请走胖脚本。", staged.Message);
+        Assert.Contains("构件 W(id=1) 缺模板 TemplateId=9", staged.Message);
 
         var (h, hMesh) = Hs();
         h.StructMembers.Add(new StructMember { Id = 1, Name = "W", TemplateId = 9 });
         var hs = Assert.Throws<InvalidOperationException>(() => TclHsStagedWriter.BuildFromProject(h, hMesh));
-        Assert.Equal("结构含不支持的界面/缺模板或无可提取边，本步 HS staged Tcl 不支持；请走胖脚本。", hs.Message);
+        Assert.Equal(staged.Message, hs.Message);
     }
 
     /// <summary>3 环境变量门禁在进入施工阶段求解之前，网格过滤在求解函数内部。</summary>

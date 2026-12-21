@@ -51,6 +51,7 @@ public partial class MainViewModel
         Reset(Boundaries, Project.Boundaries);
         Reset(Loads, Project.Loads);
         Reset(Constraints, Project.Constraints);
+        Reset(SeepageBcs, Project.SeepageBcs);
         Reset(Cases, Project.Cases);
         Reset(Combos, Project.Combos);
         Reset(Sections, Project.Sections);
@@ -105,7 +106,9 @@ public partial class MainViewModel
         _quality = null; _badElements = null;
         _lines.ClearHistory();
         RememberHistoryBaseline();
-        Drawing.Selection.Clear();
+        EndPick();
+        Drawing.ClearSelection();
+        Drawing.ClearLastPickBox();
         Drawing.Tool = DrawTool.Select;
         Drawing.Invalidate();
         Drawing.NotifyUndoCanExecute();
@@ -623,7 +626,11 @@ public partial class MainViewModel
                     default: throw new FormatException($"未知指令 {cmd}");
                 }
             }
-            catch (Exception ex) { AppendLog($"[error] 脚本第 {ln} 行 \"{line}\"：{ex.Message}"); }
+            catch (Exception ex)
+            {
+                AppendLog($"[error] 脚本第 {ln} 行 \"{line}\"：{ex.Message}");
+                if (cmd is "mesh" or "solve") throw;
+            }
         }
         AppendLog($"[draw-script] 完成：点 {Project?.Points.Count}，线 {Project?.Edges.Count}，选中 {d.Selection.Count}");
     }

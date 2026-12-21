@@ -121,10 +121,13 @@ public class EigenCsharpSolveTests
         finally { if (File.Exists(path)) File.Delete(path); }
     }
 
-    [Fact]
-    public void Build_WithSpring_EmitsZeroLength_AndTransformation()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Build_WithSpring_EmitsZeroLength_AndTransformation(bool fixedEdge)
     {
         var p = MiniEigen();
+        if (!fixedEdge) p.Boundaries.Clear();
         p.Points.Add(new GeoPoint { Id = 1, X = 0, Y = 0 });
         p.Points.Add(new GeoPoint { Id = 2, X = 1, Y = 0 });
         p.Edges.Add(new GeoEdge { Id = 10, StartId = 1, EndId = 2 });
@@ -137,7 +140,14 @@ public class EigenCsharpSolveTests
         var mesh = MiniMesh();
         mesh.EdgeSegs.Add(new MeshEdgeSegRow { Id = 1, N1 = 1, N2 = 2, GeoEdgeId = 10, Seq = 0 });
         var input = TclEigenModalWriter.BuildFromProject(p, mesh);
-        Assert.True(input.Springs.Count >= 1);
+        if (fixedEdge)
+        {
+            Assert.Empty(input.Springs);
+            Assert.Equal((1, 1), input.Fix[1]);
+            Assert.Equal((1, 1), input.Fix[2]);
+            return;
+        }
+        Assert.Equal(2, input.Springs.Count);
         var path = Path.Combine(Path.GetTempPath(), "geo2d_eigen_spr_" + Guid.NewGuid().ToString("N") + ".tcl");
         try
         {

@@ -72,6 +72,9 @@ public static class SrmCsharpSolve
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(db);
+        ContactGuard.ThrowIfUnknown(project);
+        if (ContactGuard.HasContactMember(project))
+            throw new InvalidOperationException(Loc.Get("Contact.Err.Srm"));
         SoilMaterialMix.ThrowIfMultipleNonlinear(project);
         SoilMaterialMix.ThrowIfElasticSoilForSrm(project);
         log ??= _ => { };
@@ -162,16 +165,6 @@ public static class SrmCsharpSolve
         {
             search.Message = string.Create(CultureInfo.InvariantCulture,
                 $"强度折减安全系数 Fs = {fos:0.####}（GTS NX SRM：最后收敛的强度折减系数）");
-            if (lastOkDisp is null || search.History.Count == 0
-                || Math.Abs(search.History[^1].Srf - fos) > 1e-9
-                || !search.History[^1].Converged)
-            {
-                var (_, disp, stress) = RunOneTrial(
-                    project, mesh, fos, allStructs, trialDir, dispName, stressName,
-                    hasDp, hsTrials, mixedTrials, charLen, cfg, runner, extraPath, log, ct);
-                lastOkDisp = disp;
-                lastOkStress = stress;
-            }
         }
         else
         {
@@ -189,7 +182,7 @@ public static class SrmCsharpSolve
 
     /// <summary>
     /// 单档折减试算。BuildFromProject、Write 与 <see cref="OperationCanceledException"/> 原样上抛。
-    /// OpenSees 未收敛、没有位移文件或位移过大时返回 false。
+    /// 仅明确未收敛或位移过大时返回 false。运行异常或结果不完整时终止搜索。
     /// </summary>
     private static (bool Ok, Dictionary<int, (double Ux, double Uy)>? Disp,
         Dictionary<int, (double Sxx, double Syy, double Sxy)>? Stress) RunOneTrial(
@@ -221,7 +214,7 @@ public static class SrmCsharpSolve
         else if (hsTrials)
         {
             var input = TclHsStaticWriter.BuildFromProject(trialProj, mesh);
-            new TclHsStaticWriter().Write(input, tclPath, dispOutName: dispName);
+            new TclHsStaticWriter().Write(input, tclPath, dispOutName: dispName, stressOutName: stressName);
         }
         else if (hasDp)
         {
@@ -236,27 +229,20 @@ public static class SrmCsharpSolve
 
 
 
+        var dispPath = Path.Combine(trialDir, dispName);
+        var stressPath = Path.Combine(trialDir, stressName);
+        File.Delete(dispPath);
+        File.Delete(stressPath);
         var run = runner.RunTcl(
             tclPath,
             onLine: line => log(line),
-            requireMarkers: new[] { "ANALYZE_RC=0" },
+            requireMarkers: Array.Empty<string>(),
             hintDir: project.ProjectPath,
             extraPathDirs: extraPath,
             ct: ct);
-        if (!run.Ok)
+        if (!TrialConverged(run))
         {
             log(string.Create(CultureInfo.InvariantCulture, $"[srm] SRF={srf:0.####} 不收敛 {LogTag}"));
-            return (false, null, null);
-        }
-
-
-
-        var dispPath = Path.Combine(trialDir, dispName);
-        if (!File.Exists(dispPath))
-            dispPath = Path.Combine(Path.GetDirectoryName(tclPath)!, dispName);
-        if (!File.Exists(dispPath))
-        {
-            log(string.Create(CultureInfo.InvariantCulture, $"[srm] SRF={srf:0.####} 无位移文件 {LogTag}"));
             return (false, null, null);
         }
 
@@ -273,12 +259,7 @@ public static class SrmCsharpSolve
 
 
 
-        Dictionary<int, (double Sxx, double Syy, double Sxy)>? stress = null;
-        var stressPath = Path.Combine(trialDir, stressName);
-        if (!File.Exists(stressPath))
-            stressPath = Path.Combine(Path.GetDirectoryName(tclPath)!, stressName);
-        if (File.Exists(stressPath))
-            stress = ElasticStaticCsharpSolve.ParseStress(stressPath);
+        var stress = ElasticStaticCsharpSolve.ParseStress(stressPath);
 
 
 
@@ -288,6 +269,21 @@ public static class SrmCsharpSolve
     }
 
 
+
+    /// <summary>强度搜索仅以明确的收敛失败或线性求解奇异作为试算上界。脚本错误、进程崩溃和输出中断不能代表土体失稳。</summary>
+    internal static bool TrialConverged(OpenSeesRunner.RunResult run)
+    {
+        if (run.ExitCode == -3 && run.HasMarker("ANALYZE_RC=-3") && IsCollapseFailure(run.Output))
+            return false;
+        if (run.Ok && run.HasMarker("DISP_FILE_OK") && run.HasMarker("STRESS_FILE_OK"))
+            return true;
+        throw new InvalidOperationException(
+            $"SRM 试算异常，无法判定稳定性（exit={run.ExitCode}，{run.TclPath}）。\n{run.Output}");
+    }
+
+    private static bool IsCollapseFailure(string output) =>
+        output.Contains("failed to converge", StringComparison.OrdinalIgnoreCase)
+        || output.Contains("LinearSysOfEqn failed in solve", StringComparison.OrdinalIgnoreCase);
 
     public static void WriteResultFiles(
         ProjectData project,

@@ -64,6 +64,20 @@ public class StageSetTests
     }
 
     [Fact]
+    public void ActiveStages_EmptyOrRemovedSetNeverSolvesOtherSets()
+    {
+        var p = new ProjectData { SelectedStageSetId = 2 };
+        p.StageSets.Add(new StageSetModel { Id = 1, Name = "A" });
+        p.StageSets.Add(new StageSetModel { Id = 2, Name = "B" });
+        p.Stages.Add(new StageModel { Id = 1, StageSetId = 1, Name = "excavate" });
+        Assert.Empty(StageSetService.ActiveStages(p));
+        p.StageSets.RemoveAt(1);
+        Assert.Empty(StageSetService.ActiveStages(p));
+        p.SelectedStageSetId = null;
+        Assert.Single(StageSetService.ActiveStages(p));
+    }
+
+    [Fact]
     public void SubType_MapsSeepage()
     {
         var s = new StageModel();

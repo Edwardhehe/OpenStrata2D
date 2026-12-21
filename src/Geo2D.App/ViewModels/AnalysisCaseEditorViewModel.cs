@@ -184,8 +184,33 @@ public partial class AnalysisCaseEditorViewModel : ObservableObject
             ErrorText = Loc.Get("AnalysisCase.NeedMesh");
             return false;
         }
+        if (ShowConv && (!double.IsFinite(ConvTol) || ConvTol <= 0))
+        {
+            ErrorText = Loc.Get("Conv.BadTol");
+            return false;
+        }
+        if (SrmControlError() is string error)
+        {
+            ErrorText = error;
+            return false;
+        }
         ErrorText = "";
         return true;
+    }
+
+    /// <summary>折减控制留空时继承工程值；填写时必须是有效正数。</summary>
+    internal string? SrmControlError()
+    {
+        if (!ShowSrm) return null;
+        foreach (var (value, key) in new[]
+        {
+            (SrmInitialText, "Srm.Initial"), (SrmIncrementText, "Srm.Increment"),
+            (SrmResolutionText, "Srm.Resolution"), (SrmMaxText, "Srm.Max")
+        })
+            if (!string.IsNullOrWhiteSpace(value) && ParsePositive(value) == null)
+                return Loc.Get("Srm.BadControl", Loc.Get(key));
+        return !string.IsNullOrWhiteSpace(SrmULimitText) && ParsePositive(SrmULimitText) == null
+            ? Loc.Get("Srm.BadULimit") : null;
     }
 
     /// <summary>分析控制窗打开时的一份拷贝。取消时写回，避免组合框直接改到父窗。</summary>
@@ -244,7 +269,7 @@ public partial class AnalysisCaseEditorViewModel : ObservableObject
                 ? null : AnalysisCaseService.FormatGroups(_load),
             IndependentLoadGroups = IndependentLoadGroups,
             ConvTest = TclConvergence.Normalize(ConvTest),
-            ConvTol = ConvTol > 0 ? ConvTol : TclConvergence.DefaultTol,
+            ConvTol = double.IsFinite(ConvTol) && ConvTol > 0 ? ConvTol : TclConvergence.DefaultTol,
             ConvIter = ConvIter > 0 ? ConvIter : TclConvergence.DefaultIter,
             InitMethod = string.IsNullOrWhiteSpace(InitMethod) ? null : InitMethod.Trim(),
             SrmInitialFactor = ParseOrNull(SrmInitialText),
@@ -260,7 +285,7 @@ public partial class AnalysisCaseEditorViewModel : ObservableObject
     }
 
     static double? ParseOrNull(string text) =>
-        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) ? v : null;
 
     /// <summary>空或非正数视为未填。</summary>
     static double? ParsePositive(string text)

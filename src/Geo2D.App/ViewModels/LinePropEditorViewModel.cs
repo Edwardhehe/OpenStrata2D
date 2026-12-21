@@ -67,6 +67,21 @@ public partial class LinePropEditorViewModel : ObservableObject
     [ObservableProperty] private double _beamDValue = 0.5;
     [ObservableProperty] private string _beamPreview = "";
 
+    /// <summary>梁页桩土界面：bonded / spring / contact。桁架页不使用。</summary>
+    [ObservableProperty] private string _interfaceKind = "bonded";
+    [ObservableProperty] private string _springK = "1e7";
+    [ObservableProperty] private string _contactMu = "0.4";
+    /// <summary>界面 kN/m³，不是应力。</summary>
+    [ObservableProperty] private string _contactKn = "1000000";
+    [ObservableProperty] private string _contactKt = "100000";
+    [ObservableProperty] private bool _contactIgnoreFriction = true;
+
+    public IReadOnlyList<SectionShapeChoice> Interfaces { get; }
+    public bool ShowSpring => KindIndex == 1 && string.Equals(InterfaceKind, "spring", StringComparison.OrdinalIgnoreCase);
+    public bool ShowContact => KindIndex == 1 && string.Equals(InterfaceKind, "contact", StringComparison.OrdinalIgnoreCase);
+    /// <summary>编辑桩或墙时留在梁页，确定后仍写回 pile/wall，不改成一般梁。</summary>
+    private string _beamType = "beam";
+
     public bool TrussIsRect => TrussShape != "circle";
     public bool TrussIsCircle => TrussShape == "circle";
     public bool BeamIsRect => BeamShape != "circle";
@@ -82,6 +97,12 @@ public partial class LinePropEditorViewModel : ObservableObject
         [
             new("rect", Loc.Get("LineProp.Rect")),
             new("circle", Loc.Get("LineProp.Circle"))
+        ];
+        Interfaces =
+        [
+            new("bonded", Loc.Get("LineProp.Iface.Bonded")),
+            new("spring", Loc.Get("LineProp.Iface.Spring")),
+            new("contact", Loc.Get("LineProp.Iface.Contact"))
         ];
         ApplyColorIndex(colorIndex);
     }
@@ -101,7 +122,8 @@ public partial class LinePropEditorViewModel : ObservableObject
     public static LinePropEditorViewModel Edit(StructTemplate template, StructSection? section, IReadOnlyList<MaterialModel> materials, int colorIndex = 0)
     {
         var vm = new LinePropEditorViewModel(false, Loc.Get("LineProp.TitleEdit"), materials, template.Id, colorIndex);
-        var beam = template.Type == "beam";
+        var beam = template.Type is "beam" or "pile" or "wall";
+        vm._beamType = beam ? template.Type : "beam";
         vm.KindIndex = beam ? 1 : 0;
         vm.Name = template.Name;
         var shape = section?.Type == SectionLibrary.Circle ? "circle" : "rect";
@@ -114,6 +136,13 @@ public partial class LinePropEditorViewModel : ObservableObject
             vm.BeamB = NumericText.Fmt(section?.B ?? 0.3); vm.BeamBValue = section?.B ?? 0.3;
             vm.BeamH = NumericText.Fmt(section?.H ?? 0.6); vm.BeamHValue = section?.H ?? 0.6;
             vm.BeamD = NumericText.Fmt(section?.D ?? 0.5); vm.BeamDValue = section?.D ?? 0.5;
+            vm.InterfaceKind = string.IsNullOrWhiteSpace(template.Interface) ? "bonded" : template.Interface.Trim();
+            if (vm.InterfaceKind.Equals("py", StringComparison.OrdinalIgnoreCase)) vm.InterfaceKind = "spring";
+            vm.SpringK = NumericText.Fmt(template.K ?? 1e7);
+            vm.ContactMu = NumericText.Fmt(template.ContactMu ?? ContactIds.MuDefault);
+            vm.ContactKn = SiUnit.ToKnPerM3(template.ContactKn ?? ContactIds.KnDefault);
+            vm.ContactKt = SiUnit.ToKnPerM3(template.ContactKt ?? ContactIds.KtDefault);
+            vm.ContactIgnoreFriction = template.ContactIgnoreFrictionInit ?? true;
         }
         else
         {
@@ -202,6 +231,18 @@ public partial class LinePropEditorViewModel : ObservableObject
     partial void OnBeamHValueChanged(double value) { SyncTextFromSketch(value, () => BeamH, s => BeamH = s); RefreshPreview(); }
     partial void OnBeamDValueChanged(double value) { SyncTextFromSketch(value, () => BeamD, s => BeamD = s); RefreshPreview(); }
 
+    partial void OnKindIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(ShowSpring));
+        OnPropertyChanged(nameof(ShowContact));
+    }
+
+    partial void OnInterfaceKindChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowSpring));
+        OnPropertyChanged(nameof(ShowContact));
+    }
+
     static void SyncSketchFromText(string text, Action<double> setValue)
     {
         if (NumericText.TryParse(text, out var v)) setValue(v);
@@ -233,7 +274,70 @@ public partial class LinePropEditorViewModel : ObservableObject
             Name,
             (beam ? BeamMaterial : TrussMaterial)?.Id,
             (beam ? BeamMaterial : TrussMaterial)?.E ?? 30e9,
-            out section, out template, out error);
+            out section, out template, out error)
+            && ApplyInterface(beam, template, out error);
+    }
+
+    /// <summary>
+    /// 把梁页界面写进模板。缺省只出现在文本框里，这里在确定/适用时才写入。
+    /// 桁架选了接触则拒绝，并把下拉拨回粘结。
+    /// </summary>
+    bool ApplyInterface(bool beam, StructTemplate template, out string error)
+    {
+        if (!beam && string.Equals(InterfaceKind, StructInterface.Contact, StringComparison.OrdinalIgnoreCase))
+        {
+            InterfaceKind = StructInterface.Bonded;
+            error = Loc.Get("Contact.Err.NotBeam");
+            return false;
+        }
+        if (!beam)
+        {
+            template.Interface = StructInterface.Bonded;
+            error = "";
+            return true;
+        }
+        if (!StructInterface.TryCanonical(InterfaceKind, out var canon, out error))
+            return false;
+        template.Interface = canon;
+        if (_beamType is "pile" or "wall")
+        {
+            template.Type = _beamType;
+            template.Element = "beam";
+        }
+        if (canon == StructInterface.Spring)
+        {
+            if (!NumericText.TryParse(SpringK, out var k) || k <= 0)
+            {
+                error = Loc.Get("Contact.Err.KPos");
+                return false;
+            }
+            template.K = k;
+        }
+        if (canon == StructInterface.Contact)
+        {
+            if (!NumericText.TryParse(ContactMu, out var mu))
+            {
+                error = Loc.Get("Contact.Err.MuNum");
+                return false;
+            }
+            if (mu < 0)
+            {
+                error = Loc.Get("Contact.Err.MuNeg");
+                return false;
+            }
+            if (!SiUnit.TryKnPerM3(ContactKn, out var kn) || kn is null or <= 0
+                || !SiUnit.TryKnPerM3(ContactKt, out var kt) || kt is null or <= 0)
+            {
+                error = Loc.Get("Contact.Err.KPos");
+                return false;
+            }
+            template.ContactMu = mu;
+            template.ContactKn = kn;
+            template.ContactKt = kt;
+            template.ContactIgnoreFrictionInit = ContactIgnoreFriction;
+        }
+        error = "";
+        return true;
     }
 
     /// <summary>矩形或圆形截面，折成桁架（strut）或梁模板。面积和惯性矩是单根值，间距留在模板上。</summary>

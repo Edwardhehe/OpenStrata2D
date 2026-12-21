@@ -205,6 +205,18 @@ public class MeshOnlyScriptTests
             Assert.True(nNodes > 0);
             Assert.True(nElems > 0);
             Assert.True(nMap > 0);
+            var tables = db.LoadMeshTables(p.DbPath);
+            foreach (var edge in p.Edges)
+            {
+                var segs = tables.EdgeSegs.Where(s => s.GeoEdgeId == edge.Id).OrderBy(s => s.Seq).ToList();
+                Assert.NotEmpty(segs);
+                var start = p.Points.Single(pt => pt.Id == edge.StartId);
+                var first = mesh.Nodes[segs[0].N1];
+                Assert.Equal(start.X, first.X, 7);
+                Assert.Equal(start.Y, first.Y, 7);
+                for (var j = 1; j < segs.Count; j++)
+                    Assert.Equal(segs[j - 1].N2, segs[j].N1);
+            }
             System.Console.WriteLine($"[mesh-import] nodes={nNodes} elems={nElems} segs={nSegs} map={nMap}");
         }
         finally { try { Directory.Delete(dir, true); } catch { } }

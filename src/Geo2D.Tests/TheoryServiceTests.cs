@@ -40,6 +40,22 @@ public class TheoryServiceTests
         p.Regions.Add(new RegionModel { Id = 2, Name = "upper", MaterialId = 1, GeomType = "rectangle", X0 = 0, Y0 = -5, Width = 20, Height = 5 });
         var mm = TheoryService.SurfaceSettlementMm(p);
         Assert.Equal(ConfinedMm(1800, 10, 30e6, 0.3), mm!.Value, 6);
+        p.Loads[0].Target = "R2";
+        Assert.Equal(0.75 * mm.Value, TheoryService.SurfaceSettlementMm(p)!.Value, 6);
+        p.Loads[0].Target = "R1";
+        Assert.Equal(0.25 * mm.Value, TheoryService.SurfaceSettlementMm(p)!.Value, 6);
+    }
+
+    [Fact]
+    public void GravityMagnitudeAndMissingLoads_AreReflectedInTheory()
+    {
+        var p = Column(10);
+        p.Loads[0].Gy = -4.905;
+        Assert.Equal(0.5 * ConfinedMm(1800, 10, 30e6, 0.3), TheoryService.SurfaceSettlementMm(p)!.Value, 6);
+        p.Loads[0].Gy = 0;
+        Assert.Null(TheoryService.SurfaceSettlementMm(p));
+        p.Loads.Clear();
+        Assert.Null(TheoryService.SurfaceSettlementMm(p));
     }
 
     [Theory]

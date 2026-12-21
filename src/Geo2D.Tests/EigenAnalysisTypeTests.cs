@@ -94,8 +94,7 @@ public class EigenAnalysisTypeTests
              "nnode":10,"nelem":4,"vtu":"model.vtu","message":"ok"}
             """;
             File.WriteAllText(Path.Combine(resDir, "result.json"), json);
-            var mi = typeof(MainViewModel).GetMethod("ReadResult", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-            mi.Invoke(vm, null);
+            vm.ReadResult(vm.Project!);
             Assert.Contains("f=1", vm.ResultText);
             Assert.Contains("f=2", vm.ResultText);
             Assert.True(vm.ResultText.Contains("模态") || vm.ResultText.Contains("modal", System.StringComparison.OrdinalIgnoreCase)

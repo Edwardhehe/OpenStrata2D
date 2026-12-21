@@ -68,7 +68,12 @@ public static class PropertyListService
         Element = src.Element,
         K = src.K,
         FreeLength = src.FreeLength,
-        Interface = src.Interface
+        Interface = src.Interface,
+        ContactMu = src.ContactMu,
+        ContactKn = src.ContactKn,
+        ContactKt = src.ContactKt,
+        ContactIgnoreFrictionInit = src.ContactIgnoreFrictionInit,
+        ColorHex = src.ColorHex
     };
 
     /// <summary>深拷贝二维属性（新 Id / Name 由调用方分配）。</summary>

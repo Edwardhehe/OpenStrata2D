@@ -133,30 +133,25 @@ public static class HsStagedCsharpSolve
         var run = await runner.RunTclAsync(
             tclPath,
             onLine: line => log(line),
-            requireMarkers: new[] { "DISP_FILE_OK" },
+            requireMarkers: new[] { "DISP_FILE_OK", "STAGED_OK" },
             ct: ct,
             hintDir: project.ProjectPath,
             extraPathDirs: HsDllLocator.RuntimePathDirs(dll)).ConfigureAwait(false);
         log($"[run] exit={run.ExitCode} {LogTag}");
 
-        WriteResultFiles(project, mesh, input, resultsDir, log);
-
-        if (!run.Output.Contains("STAGED_OK", StringComparison.Ordinal))
-            throw new InvalidOperationException(
-                $"OpenSees 硬化土施工阶段未收敛（exit={run.ExitCode}，无 STAGED_OK）。{LogTag}");
+        if (run.ExitCode != 0)
+            throw new InvalidOperationException($"OpenSees 硬化土施工阶段异常退出（exit={run.ExitCode}）。{LogTag}");
 
         var srmCfg = StagedSrmCoupling.FromProject(project);
-        if (run.Output.Contains("STAGED_OK", StringComparison.Ordinal))
-        {
-            var srmSlices = input.Stages
-                .Select(s => new StagedSrmCoupling.StageSlice(
-                    s.Srm, s.Name, s.ActiveElements, s.ActiveStructs, s.ActiveLoads, s.ActiveConstraints))
-                .ToList();
-            var srmResults = await StagedCsharpSolve.RunStageEndSrmAsync(
-                project, mesh, srmSlices, resultsDir, srmCfg, log, ct,
-                hasDp: false, hsTrials: true).ConfigureAwait(false);
-            WriteResultFiles(project, mesh, input, resultsDir, log, srmResults, srmCfg);
-        }
+        var srmSlices = input.Stages
+            .Select(s => new StagedSrmCoupling.StageSlice(
+                s.Srm, s.Name, s.ActiveElements, s.ActiveStructs, s.ActiveLoads, s.ActiveConstraints))
+            .ToList();
+        var srmResults = await StagedCsharpSolve.RunStageEndSrmAsync(
+            project, mesh, srmSlices, resultsDir, srmCfg, log, ct,
+            hasDp: false, hsTrials: true).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        WriteResultFiles(project, mesh, input, resultsDir, log, srmResults, srmCfg, run.Output);
     }
 
     public static void WriteResultFiles(
@@ -166,7 +161,8 @@ public static class HsStagedCsharpSolve
         string resultsDir,
         Action<string>? log = null,
         IReadOnlyList<StagedSrmCoupling.Result>? srmResults = null,
-        StagedSrmCoupling.Cfg? srmCfg = null)
+        StagedSrmCoupling.Cfg? srmCfg = null,
+        string? solverOutput = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(input);
@@ -187,12 +183,7 @@ public static class HsStagedCsharpSolve
             var spec = input.Stages[si];
             var dispPath = Path.Combine(resultsDir, DispOutName(si));
             if (!File.Exists(dispPath))
-            {
-                if (si == 0)
-                    throw new FileNotFoundException($"缺少阶段位移结果文件: {dispPath}", dispPath);
-                log?.Invoke($"[warn] 缺少阶段 {si} 位移，只写已完成阶段 {LogTag}");
-                break;
-            }
+                throw new FileNotFoundException($"缺少阶段 {si} 位移结果文件: {dispPath}", dispPath);
 
             var disp = ElasticStaticCsharpSolve.ParseDisp(dispPath);
             var stressPath = Path.Combine(resultsDir, StressOutName(si));
@@ -231,6 +222,7 @@ public static class HsStagedCsharpSolve
                 ["disp"] = dispObj,
                 ["gp"] = gp,
                 ["structs"] = structs,
+                ["contacts"] = ContactPost.ToJson(Path.Combine(resultsDir, $"contact_{si}.out"), input.Contact),
                 ["inactive"] = inactiveArr,
             };
             PostResultFill.AttachWater(target, spec.WaterReg);
@@ -264,13 +256,9 @@ public static class HsStagedCsharpSolve
             ["uy_surface_mm"] = lastUySurface * 1000.0,
             ["vtu"] = vtu,
             ["stages"] = stagesMeta.DeepClone(),
-            ["reaction_Rx"] = 0.0,
-            ["reaction_Ry"] = 0.0,
             ["k0_ic"] = input.K0Ic,
         };
-        File.WriteAllText(Path.Combine(resultsDir, "result.json"),
-            PostJsonHelpers.ToText(res, indented: true), Encoding.UTF8);
-
+        TclReactions.AddTo(res, solverOutput, input.Stages[^1].Springs.Count > 0);
         var nodes = new JsonObject();
         foreach (var (id, (x, y)) in input.Points.OrderBy(k => k.Key))
             nodes[id.ToString(CultureInfo.InvariantCulture)] = new JsonArray(x, y);
@@ -306,6 +294,12 @@ public static class HsStagedCsharpSolve
             ["solver"] = SolverId,
             ["srm_coupled"] = srmArr,
         };
+        res["srm_coupled"] = srmArr.DeepClone();
+        res["init_method"] = post["init_method"]!.DeepClone();
+        res["init_fallback"] = post["init_fallback"]!.DeepClone();
+        File.WriteAllText(Path.Combine(resultsDir, "result.json"),
+            PostJsonHelpers.ToText(res, indented: true), Encoding.UTF8);
+
         File.WriteAllText(Path.Combine(resultsDir, "post.json"),
             PostJsonHelpers.ToText(post, indented: false), Encoding.UTF8);
 

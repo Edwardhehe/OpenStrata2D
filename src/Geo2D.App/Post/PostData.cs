@@ -23,12 +23,22 @@ public sealed record MemberResult(long Id, string Name, string Type, string Elem
     public bool IsBeam => Element == "beam";
 }
 
+/// <summary>
+/// 一个接触对的节点力。FnN/FtN 为牛顿，已含厚度和影响长度。
+/// GapM 为 OpenSees 间隙：侵入为正。界面张开为正，显示时取相反数。
+/// </summary>
+public sealed record ContactSample(
+    int Tag, double X, double Y, double Nx, double Ny, double Tx, double Ty,
+    double FnN, double FtN, double GapM, double Thickness, double Trib);
+
 public sealed class PostTarget
 {
     public string Name { get; init; } = "";
     public Dictionary<long, (double Ux, double Uy)> Disp { get; } = new();
     public Dictionary<long, List<GaussPoint>> Gauss { get; } = new();
     public List<MemberResult> Members { get; } = new();
+    /// <summary>零厚度接触样本。力为节点力（N），间隙侵入为正。</summary>
+    public List<ContactSample> Contacts { get; } = new();
     /// <summary>施工阶段：本阶段未激活（已开挖 / 尚未回填）的单元，后处理不显示。</summary>
     public HashSet<long> Inactive { get; } = new();
     /// <summary>稳态渗流：节点总水头 h (m)。非空则本结果为渗流场。</summary>
@@ -167,6 +177,17 @@ public sealed class PostData
                     pt.Members.Add(new MemberResult(s.GetProperty("id").GetInt64(), s.GetProperty("name").GetString() ?? "",
                         s.GetProperty("type").GetString() ?? "", s.GetProperty("element").GetString() ?? "", els));
                 }
+            if (t.Value.TryGetProperty("contacts", out var cts) && cts.ValueKind == JsonValueKind.Array)
+                foreach (var c in cts.EnumerateArray())
+                    pt.Contacts.Add(new ContactSample(
+                        c.GetProperty("tag").GetInt32(),
+                        c.GetProperty("x").GetDouble(), c.GetProperty("y").GetDouble(),
+                        c.GetProperty("nx").GetDouble(), c.GetProperty("ny").GetDouble(),
+                        c.GetProperty("tx").GetDouble(), c.GetProperty("ty").GetDouble(),
+                        c.GetProperty("fn_n").GetDouble(), c.GetProperty("ft_n").GetDouble(),
+                        c.GetProperty("gap_m").GetDouble(),
+                        c.TryGetProperty("thickness", out var th) ? th.GetDouble() : 1,
+                        c.TryGetProperty("trib", out var tb) ? tb.GetDouble() : 0));
             if (t.Value.TryGetProperty("inactive", out var ina))
                 foreach (var x in ina.EnumerateArray()) pt.Inactive.Add(x.GetInt64());
             if (t.Value.TryGetProperty("head", out var hd) && hd.ValueKind == JsonValueKind.Object)

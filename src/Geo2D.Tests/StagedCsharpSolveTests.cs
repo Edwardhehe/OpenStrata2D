@@ -209,7 +209,8 @@ public class StagedCsharpSolveTests
             File.WriteAllText(Path.Combine(dir, StagedCsharpSolve.StressOutName(1)),
                 "1 -15000 -25000 100\n");
 
-            StagedCsharpSolve.WriteResultFiles(p, mesh, input, dir);
+            var srm = new StagedSrmCoupling.Result { StageIndex = 1, StageName = "cut", Fs = 1.25 };
+            StagedCsharpSolve.WriteResultFiles(p, mesh, input, dir, srmResults: [srm]);
 
             Assert.True(File.Exists(Path.Combine(dir, "result.json")));
             Assert.True(File.Exists(Path.Combine(dir, "post.json")));
@@ -218,6 +219,7 @@ public class StagedCsharpSolveTests
             Assert.Contains("\"analysis\": \"staged\"", rj);
             Assert.Contains("uy_surface_mm", rj);
             using var resDoc = JsonDocument.Parse(rj);
+            Assert.Equal(1.25, resDoc.RootElement.GetProperty("srm_coupled")[0].GetProperty("Fs").GetDouble());
             // 阶段 1 钝化上层后，地表取活动单元顶（y=1，uy=-0.002 m），不再用已挖掉的 y=2。
             Assert.Equal(-2.0, resDoc.RootElement.GetProperty("uy_surface_mm").GetDouble(), 6);
             var pj = File.ReadAllText(Path.Combine(dir, "post.json"));

@@ -33,7 +33,8 @@ public partial class AnalysisControlWindow : Window
 
     private void Ok_OnClick(object sender, RoutedEventArgs e)
     {
-        if (!double.TryParse(TolBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var tol) || tol <= 0)
+        if (!double.TryParse(TolBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var tol)
+            || !double.IsFinite(tol) || tol <= 0)
         {
             Err.Text = Loc.Get("Conv.BadTol");
             return;
@@ -49,11 +50,9 @@ public partial class AnalysisControlWindow : Window
             Err.Text = Loc.Get("Analysis.BadSteps");
             return;
         }
-        if (Vm.ShowSrm && !string.IsNullOrWhiteSpace(Vm.SrmULimitText)
-            && (!double.TryParse(Vm.SrmULimitText.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var ulim)
-                || ulim <= 0 || !double.IsFinite(ulim)))
+        if (Vm.SrmControlError() is string error)
         {
-            Err.Text = Loc.Get("Srm.BadULimit");
+            Err.Text = error;
             return;
         }
         Vm.ConvTol = tol;

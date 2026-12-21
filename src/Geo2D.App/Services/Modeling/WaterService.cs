@@ -38,7 +38,8 @@ public static class WaterService
                 }
         }
         catch (Exception) { return null; }
-        return pts.Count >= 2 ? pts.OrderBy(p => p.Item1).ToList() : null;
+        return pts.Count >= 2 && pts.All(p => double.IsFinite(p.Item1) && double.IsFinite(p.Item2))
+            ? pts.OrderBy(p => p.Item1).ToList() : null;
     }
 
     public static string? ToJson(IEnumerable<(double X, double Y)>? pts) =>

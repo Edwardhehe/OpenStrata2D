@@ -23,6 +23,13 @@ public static class TclGeostatic
         Gravity,
     }
 
+    /// <summary>
+    /// 第 0 步是否按初应力步处理接触摩擦。K0、重力，以及初始方法「无」都算。
+    /// 勾选忽略摩擦时这一步不建接触，左右土继续平动捆绑。
+    /// </summary>
+    public static bool IsContactInitialStep(Kind kind) =>
+        kind is Kind.K0 or Kind.Gravity or Kind.None;
+
     /// <summary>用户选择与实际采用的方法。回退原因：material、slope，或空。</summary>
     public sealed class Choice
     {

@@ -292,7 +292,7 @@
   <sys:String x:Key="LineProp.D">直径 D (m)</sys:String>
   <sys:String x:Key="LineProp.Draw">在图上按住拖拽绘制截面。矩形拖出宽和高，圆形拖出直径。滚轮缩放。</sys:String>
   <sys:String x:Key="LineProp.TrussHint">桁架只使用面积，单元只连接线的端点。</sys:String>
-  <sys:String x:Key="LineProp.BeamHint">梁使用面积和平面内惯性矩 I = b·h³/12（圆形为 πD⁴/64），与土共节点。高 h 为平面内高度。</sys:String>
+  <sys:String x:Key="LineProp.BeamHint">梁使用面积和平面内惯性矩 I = b·h³/12（圆形为 πD⁴/64），与土共节点。高 h 为平面内高度。桩土界面可选粘结、p-y 或零厚度接触。</sys:String>
   <sys:String x:Key="LineProp.NeedSpacing">间距须大于 0</sys:String>
   <sys:String x:Key="LineProp.Apply">适用</sys:String>
   <sys:String x:Key="LineProp.Color">颜色</sys:String>
@@ -526,7 +526,7 @@
   <sys:String x:Key="Struct.Col.Spec">规格</sys:String>
   <sys:String x:Key="Struct.Col.Reduction">折算</sys:String>
   <sys:String x:Key="Struct.Templates">构件模板</sys:String>
-  <sys:String x:Key="Struct.Templates.Hint">模板选择一个截面和一个材料（材料只管 E、ν、重度）。间距和预加力仍在模板上。桩/墙默认完全粘结（与土 equalDOF）；界面选 spring 时用 p-y 弹簧，K 为节点水平刚度 N/m。</sys:String>
+  <sys:String x:Key="Struct.Templates.Hint">模板选择一个截面和一个材料（材料只管 E、ν、重度）。间距和预加力仍在模板上。桩/墙/梁默认完全粘结（与土 equalDOF）；界面选 spring 时用 p-y 弹簧，K 为节点水平刚度 N/m；选 contact 为零厚度墙土接触，μ、Kn、Kt 不复用 K。</sys:String>
   <sys:String x:Key="Struct.Col.Section">截面</sys:String>
   <sys:String x:Key="Struct.Col.Material">材料</sys:String>
   <sys:String x:Key="Struct.Col.Spacing">间距 s</sys:String>
@@ -769,7 +769,7 @@
   <sys:String x:Key="Bound.NodeSpring.Kx">水平刚度 Kx</sys:String>
   <sys:String x:Key="Bound.NodeSpring.Ky">竖向刚度 Ky</sys:String>
   <sys:String x:Key="Bound.NodeSpring.Unit">N/m</sys:String>
-  <sys:String x:Key="Bound.LineSpring.Note">双向线弹性支承（水平 / 竖向基床系数）。不是仅受压，不是吸收边界，也不是桩土 p-y。厚度取工程平面应变厚度，按 K = k·t·L 自动换成节点刚度。</sys:String>
+  <sys:String x:Key="Bound.LineSpring.Note">双向线弹性支承（水平 / 竖向基床系数）。不是仅受压，不是吸收边界，也不是桩土 p-y，也不是墙土接触。厚度取工程平面应变厚度，按 K = k·t·L 自动换成节点刚度。</sys:String>
   <sys:String x:Key="Bound.LineSpring.DefaultName">线弹性-{0}</sys:String>
   <sys:String x:Key="Bound.NodeSpring.DefaultName">节点弹簧-{0}</sys:String>
   <sys:String x:Key="Bound.Disp.DefaultName">强制位移-{0}</sys:String>
@@ -1046,6 +1046,16 @@
   <sys:String x:Key="Dlg.Moment">土体节点没有转动自由度，集中力矩需等第 4 步梁/构件节点。</sys:String>
   <sys:String x:Key="Status.Saved">已保存：{0}</sys:String>
   <sys:String x:Key="Status.Solved">求解完成：uy = {0:F4} mm</sys:String>
+  <sys:String x:Key="Result.SurfaceUy">地表竖向位移 uy = {0:F4} mm</sys:String>
+  <sys:String x:Key="Result.MeshSize">节点 {0} / 单元 {1}</sys:String>
+  <sys:String x:Key="Result.Confined">理论（一维侧限）沉降 = {0:F4} mm</sys:String>
+  <sys:String x:Key="Result.Layered">理论（一维侧限，分层）沉降 = {0:F4} mm</sys:String>
+  <sys:String x:Key="Result.RelativeError">相对误差 = {0:F3} %</sys:String>
+  <sys:String x:Key="Combo.InvalidItem">荷载组合 {0} 的 items 必须包含有效的工况编号与有限系数。</sys:String>
+  <sys:String x:Key="Result.Applied">目标 {0} 的节点荷载合力 ΣF = ({1:F1}, {2:F1}) N</sys:String>
+  <sys:String x:Key="Result.Reactions">总反力 ΣR = ({0:F1}, {1:F1}) N</sys:String>
+  <sys:String x:Key="Result.LastReactions">末阶段总反力 ΣR = ({0:F1}, {1:F1}) N</sys:String>
+  <sys:String x:Key="Result.Springs">其中弹簧反力 ({0:F1}, {1:F1}) N，弹簧最大变形 {2:F4} mm</sys:String>
   <sys:String x:Key="Status.Staged">施工阶段求解完成：{0} 个阶段</sys:String>
   <sys:String x:Key="Unit.Bare" xml:space="preserve">长度 {0}    力 {1}    应力 {2}    输入 kPa</sys:String>
   <sys:String x:Key="Unit.Named" xml:space="preserve">单位 {0}    长度 {1}    力 {2}    应力 {3}</sys:String>
@@ -1399,6 +1409,9 @@
   <sys:String x:Key="Err.BadNumber">请输入有限数字。</sys:String>
   <sys:String x:Key="Err.ProjectInUse">该工程已在另一个窗口中打开。</sys:String>
   <sys:String x:Key="Err.NoResultFile">求解结束但没有生成结果文件。</sys:String>
+  <sys:String x:Key="Err.MeshImport">网格文件缺失或无法导入：{0}</sys:String>
+  <sys:String x:Key="Err.MeshFailed">剖分未完成，已停止后续步骤。</sys:String>
+  <sys:String x:Key="Err.SolveFailed">求解未完成，已停止后续步骤。</sys:String>
   <sys:String x:Key="Draw.Locked">求解中或结果锁定时不能修改模型。</sys:String>
   <sys:String x:Key="Err.Poly2">多段线至少 2 个点：x,y; x,y; …</sys:String>
   <sys:String x:Key="Err.Auto">[error] 自动化执行异常：{0}：{1}</sys:String>
@@ -1513,6 +1526,7 @@
   <sys:String x:Key="Srm.ULimit">位移上限</sys:String>
   <sys:String x:Key="Srm.ULimit.Tip">最大位移超过该比例乘域高时，即使这一档已经收敛也判为失稳。默认 0.05。</sys:String>
   <sys:String x:Key="Srm.BadULimit">位移上限须为大于 0 的数。</sys:String>
+  <sys:String x:Key="Srm.BadControl">{0}须为大于 0 的有限数。</sys:String>
   <sys:String x:Key="Analysis.LoadSteps">荷载步数</sys:String>
   <sys:String x:Key="Analysis.LoadSteps.Hint">留空：弹性与混区 1 步，摩尔-库仑 10 步。施工阶段用各阶段自己的分步数。</sys:String>
   <sys:String x:Key="Analysis.BadSteps">荷载步数须为不小于 1 的整数，或留空。</sys:String>
@@ -1581,7 +1595,7 @@
   <sys:String x:Key="Stage.Cat.Constraint">边界条件</sys:String>
   <sys:String x:Key="Stage.Cat.Load">静力荷载</sys:String>
   <sys:String x:Key="Stage.Cat.Contact">接触</sys:String>
-  <sys:String x:Key="Stage.Cat.Contact.Tip">接触阶段开关暂缓（无接触单元内核）</sys:String>
+  <sys:String x:Key="Stage.Cat.Contact.Tip">下列是模板里定义为接触的梁，不是本阶段是否还连着。挖掉一侧土会去掉该侧接触。不能拖进激活或钝化。</sys:String>
   <sys:String x:Key="Stage.SideOpts">分析选项</sys:String>
   <sys:String x:Key="Stage.Col.Sam">边坡稳定(SAM)</sys:String>
   <sys:String x:Key="Stage.Col.Sam.Tip">占位：需滑面边界；本版求解忽略</sys:String>
@@ -1845,4 +1859,38 @@
   <sys:String x:Key="Status.ModelUnlocked">模型已解锁，可编辑；后处理已隐藏</sys:String>
   <sys:String x:Key="Status.ModelLocked">模型已锁定，进入结果查看</sys:String>
   <sys:String x:Key="Common.OK">确定</sys:String>
+  <sys:String x:Key="LineProp.Iface.Bonded">完全粘结</sys:String>
+  <sys:String x:Key="LineProp.Iface.Spring">p-y 弹簧</sys:String>
+  <sys:String x:Key="LineProp.Iface.Contact">零厚度接触</sys:String>
+  <sys:String x:Key="LineProp.SpringK">p-y 刚度 K (N/m)</sys:String>
+  <sys:String x:Key="LineProp.ContactMu">摩擦系数 μ</sys:String>
+  <sys:String x:Key="LineProp.ContactKn">法向刚度 Kn (kN/m³)</sys:String>
+  <sys:String x:Key="LineProp.ContactKt">切向刚度 Kt (kN/m³)</sys:String>
+  <sys:String x:Key="LineProp.IgnoreFriction">初应力步忽略摩擦</sys:String>
+  <sys:String x:Key="LineProp.ContactHint">Kn、Kt 按 K = k·t·L 集总到节点。默认 μ=0.4，Kn=1e6 kN/m³，Kt=Kn/10。打开窗口不写回数据库。</sys:String>
+  <sys:String x:Key="Prop.SharedContact">梁 / 接触</sys:String>
+  <sys:String x:Key="Stage.Cat.Contact.Item">{0}  μ={1}  {2}</sys:String>
+  <sys:String x:Key="Stage.Cat.Contact.FrictionOff">初应力步不计摩擦</sys:String>
+  <sys:String x:Key="Contact.Err.BadIface">桩土界面无法识别。只能是 bonded、spring 或 contact。</sys:String>
+  <sys:String x:Key="Contact.Err.NotBeam">零厚度接触只用于桩、墙或梁，不能用于桁架。</sys:String>
+  <sys:String x:Key="Contact.Err.MuNum">摩擦系数 μ 不是数字。</sys:String>
+  <sys:String x:Key="Contact.Err.MuNeg">摩擦系数 μ 不能为负。</sys:String>
+  <sys:String x:Key="Contact.Err.KNum">接触刚度不是数字。</sys:String>
+  <sys:String x:Key="Contact.Err.KPos">接触刚度必须大于 0。</sys:String>
+  <sys:String x:Key="Contact.Err.NoMesh">接触墙没有网格节点。</sys:String>
+  <sys:String x:Key="Contact.Err.NoChain">接触墙 {0} 的节点链不足两个点。</sys:String>
+  <sys:String x:Key="Contact.Err.NoSide">接触墙 {0} 两侧都没有土。</sys:String>
+  <sys:String x:Key="Contact.Err.Branch">构件 {0} 的接触墙段重叠或形成分支，无法将土体分成两侧。请检查墙段连接。</sys:String>
+  <sys:String x:Key="Contact.Err.Degenerate">构件 {0} 有零长度墙段，无法定义接触法向。</sys:String>
+  <sys:String x:Key="Contact.Err.Eigen">特征值分析不能带零厚度接触。</sys:String>
+  <sys:String x:Key="Contact.Err.Srm">强度折减不能带零厚度接触。</sys:String>
+  <sys:String x:Key="Contact.Err.Seepage">渗流施工阶段不能带零厚度接触。</sys:String>
+  <sys:String x:Key="Contact.Warn.MuHigh">摩擦系数 μ={0} 大于 1.5，请核对。</sys:String>
+  <sys:String x:Key="Contact.Warn.FrictionInInit">初应力步就按用户摩擦系数建接触。</sys:String>
+  <sys:String x:Key="Contact.Warn.KnHigh">构件 {0} 的节点罚刚度 {1} N/m 接近约束罚值 1e12。</sys:String>
+  <sys:String x:Key="Contact.Info.OneSide">墙 {0} 只有一侧土，不切开节点，接触做在原节点上。</sys:String>
+  <sys:String x:Key="Post.Tab.Contact">接触</sys:String>
+  <sys:String x:Key="Post.Contact.Hint">箭头是含厚度和影响长度的节点力。每延米为 F/t/1000。间隙张开为正。</sys:String>
+  <sys:String x:Key="Post.Contact.Line">#{0}  Fn={1} kN/m  Ft={2} kN/m  间隙={3} mm</sys:String>
+  <sys:String x:Key="Post.Contact.Query">接触 #{0}：Fn={1} kN/m，Ft={2} kN/m，间隙={3} mm（张开为正）</sys:String>
 </ResourceDictionary>

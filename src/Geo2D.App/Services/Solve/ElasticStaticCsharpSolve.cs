@@ -100,7 +100,7 @@ public static class ElasticStaticCsharpSolve
 
         var dispPath = Path.Combine(resultsDir, TclElasticStaticWriter.DispOutName);
         var stressPath = Path.Combine(resultsDir, TclElasticStaticWriter.StressOutName);
-        WriteResultFiles(project, mesh, input, dispPath, stressPath, resultsDir, log);
+        WriteResultFiles(project, mesh, input, dispPath, stressPath, resultsDir, log, run.Output);
     }
 
     /// <summary>从 recorder 写出 result.json / post.json（最小静力形，对齐胖脚本字段）。</summary>
@@ -111,7 +111,8 @@ public static class ElasticStaticCsharpSolve
         string dispPath,
         string stressPath,
         string resultsDir,
-        Action<string>? log = null)
+        Action<string>? log = null,
+        string? solverOutput = null)
     {
         if (!File.Exists(dispPath))
             throw new FileNotFoundException("缺少位移结果文件: " + dispPath, dispPath);
@@ -151,12 +152,8 @@ public static class ElasticStaticCsharpSolve
             ["vtu"] = vtu,
             ["applied_Fx"] = appliedFx,
             ["applied_Fy"] = appliedFy,
-            ["reaction_Rx"] = 0.0,
-            ["reaction_Ry"] = 0.0,
-            ["spring_Rx"] = 0.0,
-            ["spring_Ry"] = 0.0,
-            ["spring_max_def_m"] = 0.0,
         };
+        TclReactions.AddTo(res, solverOutput, input.Springs.Count > 0);
         File.WriteAllText(Path.Combine(resultsDir, "result.json"),
             PostJsonHelpers.ToText(res, indented: true), Encoding.UTF8);
 
@@ -200,6 +197,7 @@ public static class ElasticStaticCsharpSolve
                     ["disp"] = dispObj,
                     ["gp"] = gp,
                     ["structs"] = structs,
+                    ["contacts"] = ContactPost.ToJson(Path.Combine(resultsDir, "contact.out"), input.Contact),
                     ["applied"] = new JsonArray(appliedFx, appliedFy),
                     ["factors"] = new JsonObject(),
                 }
@@ -215,34 +213,42 @@ public static class ElasticStaticCsharpSolve
     public static Dictionary<int, (double Ux, double Uy)> ParseDisp(string path)
     {
         var d = new Dictionary<int, (double, double)>();
-        foreach (var raw in File.ReadAllLines(path))
+        var row = 0;
+        foreach (var raw in File.ReadLines(path))
         {
+            row++;
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 3) continue;
-            if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) continue;
-            if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var ux)) continue;
-            if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var uy)) continue;
-            d[n] = (ux, uy);
+            if (parts.Length < 3
+                || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)
+                || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var ux)
+                || !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var uy)
+                || !double.IsFinite(ux) || !double.IsFinite(uy) || !d.TryAdd(n, (ux, uy)))
+                throw new InvalidDataException($"位移数据无效或重复：{path}，第 {row} 行。");
         }
+        if (d.Count == 0) throw new InvalidDataException($"位移结果为空：{path}");
         return d;
     }
 
     public static Dictionary<int, (double Sxx, double Syy, double Sxy)> ParseStress(string path)
     {
         var d = new Dictionary<int, (double, double, double)>();
-        foreach (var raw in File.ReadAllLines(path))
+        var row = 0;
+        foreach (var raw in File.ReadLines(path))
         {
+            row++;
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 4) continue;
-            if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var e)) continue;
-            if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var sxx)) continue;
-            if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var syy)) continue;
-            if (!double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var sxy)) continue;
-            d[e] = (sxx, syy, sxy);
+            if (parts.Length < 4
+                || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var e)
+                || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var sxx)
+                || !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var syy)
+                || !double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var sxy)
+                || !double.IsFinite(sxx) || !double.IsFinite(syy) || !double.IsFinite(sxy)
+                || !d.TryAdd(e, (sxx, syy, sxy)))
+                throw new InvalidDataException($"应力数据无效或重复：{path}，第 {row} 行。");
         }
         return d;
     }

@@ -9,6 +9,23 @@ namespace Geo2D.App.Services;
 /// </summary>
 public static class TclResultDump
 {
+    /// <summary>阶段名作为 Tcl 双引号字符串中的单行文本输出，保留方括号、美元符号等原始字符。</summary>
+    internal static string EscapeLabel(string text)
+    {
+        var escaped = new StringBuilder();
+        foreach (var c in text)
+        {
+            switch (c)
+            {
+                case '\r' or '\n': escaped.Append(' '); break;
+                case '\\' or '"' or '$' or '[': escaped.Append('\\').Append(c); break;
+                case < ' ' or > '~': escaped.Append($"\\u{(int)c:x4}"); break;
+                default: escaped.Append(c); break;
+            }
+        }
+        return escaped.ToString();
+    }
+
     /// <summary>
     /// 写出土体应力。梁/桁架/零长度没有 stresses 时 catch 跳过，避免把结构单元写进 gp。
     /// 四节点 quad 为 4 积分点×3 分量，此处对积分点取算术平均（与弹性、摩尔-库仑静力一致）。

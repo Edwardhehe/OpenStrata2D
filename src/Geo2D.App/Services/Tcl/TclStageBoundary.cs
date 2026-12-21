@@ -110,7 +110,8 @@ public static class TclStageBoundary
         /// 刚度变化或中途激活：拆掉旧单元和地节点，再按参考坐标重建。
         /// zeroLength 在创建瞬间把当时相对位移记为零力基准，因此不写 setNodeDisp，也不用 InitStressMaterial。
         /// </summary>
-        public void Sync(
+        /// <returns>本阶段实际增删或修改了固定约束、弹簧时返回 true。</returns>
+        public bool Sync(
             StringBuilder sb,
             IReadOnlyDictionary<int, (int FixUx, int FixUy)> wantFix,
             IReadOnlyList<(int Node, double Kx, double Ky)> wantSprings,
@@ -123,11 +124,13 @@ public static class TclStageBoundary
             ArgumentNullException.ThrowIfNull(points);
             ArgumentNullException.ThrowIfNull(liveNodes);
 
+            var changed = false;
             foreach (var n in liveNodes.OrderBy(x => x))
             {
                 wantFix.TryGetValue(n, out var want);
                 _fix.TryGetValue(n, out var have);
                 if (want == have) continue;
+                changed = true;
                 if (have.Ux != 0) sb.AppendLine($"catch {{remove sp {n} 1}}");
                 if (have.Uy != 0) sb.AppendLine($"catch {{remove sp {n} 2}}");
                 if (want.FixUx != 0 || want.FixUy != 0)
@@ -151,6 +154,7 @@ public static class TclStageBoundary
                     && wk == _springK[n];
                 if (same) continue;
                 RemoveSprings(sb, n);
+                changed = true;
             }
 
             var pending = new List<(int Node, double Kx, double Ky)>();
@@ -160,7 +164,7 @@ public static class TclStageBoundary
                 if (_springK.TryGetValue(n, out var have) && have == k) continue;
                 pending.Add((n, k.Kx, k.Ky));
             }
-            if (pending.Count == 0) return;
+            if (pending.Count == 0) return changed;
 
             var ele0 = _nextEle;
             var (mt, et) = TclConstraints.EmitGroundSprings(sb, pending, points, _nextMat, _nextEle);
@@ -172,6 +176,7 @@ public static class TclStageBoundary
                 _springEle[n] = new List<int> { ele0++ };
                 _springK[n] = (kx, ky);
             }
+            return true;
         }
     }
 }

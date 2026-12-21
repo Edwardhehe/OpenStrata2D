@@ -485,11 +485,12 @@ public class TclStructElemsTests
     }
 
     [Fact]
-    public void IsSimpleSupported_UnknownInterface_TreatedAsBonded()
+    public void IsSimpleSupported_UnknownInterface_Rejected()
     {
         var (p, _) = MiniWithTruss();
         p.StructTemplates[0].Interface = "friction";
-        Assert.True(TclStructElems.IsSimpleSupported(p));
+        Assert.False(TclStructElems.IsSimpleSupported(p));
+        Assert.Contains("bonded", TclStructElems.DescribeUnsupported(p));
     }
 
     [Fact]
@@ -931,5 +932,59 @@ public class TclStructElemsTests
         p.StructMembers.Add(new StructMember { Id = 1, Name = "b1", TemplateId = 999 });
         Assert.False(TclStructElems.IsSimpleSupported(p));
         Assert.Contains("缺模板", TclStructElems.DescribeUnsupported(p));
+    }
+
+    [Fact]
+    public void ApplyStagePreload_OnlyUpdatesAnchorFreeSegment_BondRemainsZero()
+    {
+        var (p, mesh) = MiniWithAnchor();
+        var plan = TclStructElems.BuildFromProject(p, mesh)!;
+        Assert.NotNull(plan);
+        var m = Assert.Single(plan.Members);
+        Assert.NotEmpty(m.BondElementTags);
+        var freeTags = m.ElementTags.Except(m.BondElementTags).ToList();
+        Assert.Single(freeTags);
+
+        TclStageRamp.ApplyStagePreload(plan, new Dictionary<long, double> { [m.Id] = 120_000.0 });
+
+        var free = plan.Trusses.Single(t => t.Tag == freeTags[0]);
+        Assert.Equal(120_000.0, free.Prestress, 6);
+        foreach (var bt in m.BondElementTags)
+        {
+            var bond = plan.Trusses.Single(t => t.Tag == bt);
+            Assert.Equal(0.0, bond.Prestress, 6);
+        }
+    }
+
+    [Fact]
+    public void Build_MultiEdgeBeam_ReversedFirstEdgeSegs_NoBacktrackOverlap()
+    {
+        var p = new ProjectData();
+        p.Points.Add(new GeoPoint { Id = 1, X = 0, Y = 0 });
+        p.Points.Add(new GeoPoint { Id = 2, X = 0, Y = -1.5 });
+        p.Points.Add(new GeoPoint { Id = 3, X = 0, Y = -3.0 });
+        p.Edges.Add(new GeoEdge { Id = 1, StartId = 1, EndId = 2 });
+        p.Edges.Add(new GeoEdge { Id = 2, StartId = 2, EndId = 3 });
+        p.StructTemplates.Add(new StructTemplate { Id = 1, Name = "pile", Type = "wall", E = 30e9, T = 0.8 });
+        p.StructMembers.Add(new StructMember { Id = 1, Name = "P1", TemplateId = 1, EdgesJson = "[1,2]" });
+
+        var mesh = new MeshTablesData();
+        mesh.Nodes.Add(new MeshNodeRow { Id = 1, X = 0, Y = 0 });
+        mesh.Nodes.Add(new MeshNodeRow { Id = 2, X = 0, Y = -0.75 });
+        mesh.Nodes.Add(new MeshNodeRow { Id = 3, X = 0, Y = -1.5 });
+        mesh.Nodes.Add(new MeshNodeRow { Id = 4, X = 0, Y = -3.0 });
+        // 模拟 Gmsh 返回首条边分段顺序与第二条边反向：3→2→1，接着边 2 为 3→4。
+        mesh.EdgeSegs.Add(new MeshEdgeSegRow { Id = 1, GeoEdgeId = 1, Seq = 0, N1 = 3, N2 = 2 });
+        mesh.EdgeSegs.Add(new MeshEdgeSegRow { Id = 2, GeoEdgeId = 1, Seq = 1, N1 = 2, N2 = 1 });
+        mesh.EdgeSegs.Add(new MeshEdgeSegRow { Id = 3, GeoEdgeId = 2, Seq = 0, N1 = 3, N2 = 4 });
+
+        var plan = TclStructElems.BuildFromProject(p, mesh)!;
+        Assert.NotNull(plan);
+        // 应自动翻转首段为 1→2→3→4，仅 3 根梁单元，无 1→3 折返重叠单元。
+        Assert.Equal(3, plan.Beams.Count);
+        var b0 = TclStructElems.StructNodeBase;
+        Assert.Equal((b0 + 1, b0 + 2), (plan.Beams[0].I, plan.Beams[0].J));
+        Assert.Equal((b0 + 2, b0 + 3), (plan.Beams[1].I, plan.Beams[1].J));
+        Assert.Equal((b0 + 3, b0 + 4), (plan.Beams[2].I, plan.Beams[2].J));
     }
 }

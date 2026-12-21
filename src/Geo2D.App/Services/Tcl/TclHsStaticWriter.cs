@@ -54,6 +54,8 @@ public sealed class TclHsStaticWriter
         public int ConvIter { get; set; } = TclConvergence.DefaultIter;
         /// <summary>工况准则偏离默认三元组时为真。</summary>
         public bool ConvExplicit { get; set; }
+        /// <summary>零厚度接触。无接触时为 null。</summary>
+        public ContactModel? Contact { get; set; }
     }
 
     public static Input BuildFromProject(ProjectData project, MeshTablesData mesh, double g = DefaultG)
@@ -61,6 +63,8 @@ public sealed class TclHsStaticWriter
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
         RemovedDruckerPrager.ThrowIfPresent(project);
+        var prepared = ContactMesh.PrepareStatic(project, mesh);
+        mesh = prepared.Mesh;
         TclMesh.RequireNonEmpty(mesh, "做 HS 静力 Tcl 求解。");
 
         var mats = project.Materials.ToDictionary(m => m.Id);
@@ -101,11 +105,18 @@ public sealed class TclHsStaticWriter
             input.Fix, input.Springs, input.Disps,
             input.LoadsFx, input.LoadsFy, input.LoadsMz,
             input.Thickness, g, mid => input.Materials[mid].Rho, input.BoundaryWarnings);
+        input.Contact = prepared.Model.HasGeometry ? prepared.Model : null;
+        if (input.Contact != null)
+        {
+            ContactMesh.CopySupports(input.Contact, input.Fix, input.Springs, input.Disps);
+            ContactMesh.HalveBoundaryLoads(input.Contact, mesh, input.LoadsFx, input.LoadsFy);
+            ContactLife.NoteUserFrictionInInitial(input.Contact, initialStep: true, activeStructs: null);
+        }
         return input;
     }
 
     /// <summary>写出 Tcl（basename 输出文件，兼容 OpenSees 中文路径）。</summary>
-    public string Write(Input input, string tclPath, string? dispOutName = null)
+    public string Write(Input input, string tclPath, string? dispOutName = null, string? stressOutName = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.Points.Count == 0 || input.Cells.Count == 0)
@@ -136,7 +147,9 @@ public sealed class TclHsStaticWriter
             TclMesh.EmitSolidElement(sb, etag, conn, input.Thickness, eleMid[etag], TclMesh.QuadKind.Quad, inv);
 
         TclMech.EmitFixes(sb, input.Fix, input.BoundaryWarnings);
+        ContactLife.EmitWarnings(sb, input.Contact);
         TclMech.EmitSupports(sb, input.Structs, input.Springs, input.Points);
+        ContactLife.Create(input.Contact)?.EmitStaticBirth(sb);
         // 荷载组已经筛进 Loads*：有自重才有节点自重，没有就不加。
         TclMech.EmitLoadPattern(
             sb, "Linear",
@@ -144,7 +157,8 @@ public sealed class TclHsStaticWriter
 
         EmitAnalysisBlock(
             sb, TclMixedDof.HasMixedNdf(input.Structs), input.ConvExplicit,
-            input.ConvTest, input.ConvTol, input.ConvIter);
+            input.ConvTest, input.ConvTol, input.ConvIter,
+            input.Contact?.NeedsUmfPack(null) == true);
         var od = Path.GetFileName(dispOutName).Replace("\\", "/");
         L($"set fp [open \"{od}\" w]");
         L("foreach n [getNodeTags] {");
@@ -152,8 +166,10 @@ public sealed class TclHsStaticWriter
         L("}");
         L("close $fp");
         L("puts DISP_FILE_OK");
-        TclResultDump.EmitAveragedStress(sb, Path.GetFileName(StressOutName).Replace("\\", "/"));
+        TclResultDump.EmitAveragedStress(sb, Path.GetFileName(stressOutName ?? StressOutName).Replace("\\", "/"));
         TclResultDump.EmitLocalForces(sb, Path.GetFileName(ForceOutName).Replace("\\", "/"));
+        ContactLife.EmitDump(sb, "contact.out", input.Contact);
+        TclReactions.Emit(sb, input.Springs);
         L("exit");
 
         File.WriteAllText(tclPath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
@@ -202,12 +218,13 @@ public sealed class TclHsStaticWriter
     /// 荷载组里没有力时，空荷载模式同样走到 1。
     /// </summary>
     private static void EmitAnalysisBlock(
-        StringBuilder sb, bool mixedNdf, bool explicitConv, string convTest, double convTol, int convIter)
+        StringBuilder sb, bool mixedNdf, bool explicitConv, string convTest, double convTol, int convIter,
+        bool asymmetricContact = false)
     {
         void L(string s) => sb.AppendLine(s);
         var convLine = TclMixedDof.SolveTestLine(mixedNdf, explicitConv, convTest, convTol, convIter);
         var cstr = mixedNdf ? TclMixedDof.PenaltyLine : TclMixedDof.TransformationLine;
-        L(mixedNdf ? TclMixedDof.MixedSystemLine : "system UmfPack");
+        L(asymmetricContact || !mixedNdf ? "system UmfPack" : TclMixedDof.MixedSystemLine);
         L(mixedNdf ? TclMixedDof.MixedNumbererLine : "numberer RCM");
         L(cstr);
         L(convLine);

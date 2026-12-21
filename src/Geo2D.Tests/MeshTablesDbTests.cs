@@ -206,6 +206,7 @@ public class MeshTablesDbTests
         Assert.Equal(0, data.EdgeSegs[0].Seq);
         Assert.Equal(11, data.EdgeSegs[1].GeoEdgeId);
         Assert.Equal(0, data.EdgeSegs[1].Seq);
+        Assert.Equal((3, 2), (data.EdgeSegs[1].N1, data.EdgeSegs[1].N2));
         Assert.Null(data.EdgeSegs[2].GeoEdgeId);
         Assert.Null(data.EdgeSegs[2].Seq);
     }
@@ -294,6 +295,8 @@ public class MeshTablesDbTests
 
             var msh = Path.Combine(dir, "only.msh");
             File.WriteAllText(msh, "placeholder");
+            p.MeshMap.Add(new GeoMeshMap { Dim = 1, GeoId = 77, NodeCount = 2, NodeIdsJson = "[100,101]" });
+            db.SaveMeshMap(p);
 
             var summary = db.ImportMeshAfterMeshing(p, msh, mesh);
             Assert.NotNull(summary);
@@ -301,6 +304,7 @@ public class MeshTablesDbTests
             Assert.Equal(1, summary.Value.Elements);
             Assert.Equal(1, summary.Value.EdgeSegs);
             Assert.Equal(0, summary.Value.MeshMapRows);
+            Assert.Empty(p.MeshMap);
 
             var tables = db.LoadMeshTables(p.DbPath);
             Assert.Equal(3, tables.Nodes.Count);
@@ -308,6 +312,62 @@ public class MeshTablesDbTests
             Assert.Single(tables.EdgeSegs);
             Assert.Null(tables.EdgeSegs[0].GeoEdgeId);
             Assert.Empty(db.Load(p.DbPath).MeshMap);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Theory]
+    [InlineData("sql")]
+    [InlineData("element")]
+    [InlineData("coordinate")]
+    [InlineData("map")]
+    [InlineData("empty")]
+    public void FailedImportPreservesMeshAndMapInMemoryAndOnDisk(string failure)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "geo2d_atomicmesh_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var db = new ProjectDbService();
+            var p = db.CreateNew(dir);
+            var msh = Path.Combine(dir, "model.msh");
+            var map = Path.Combine(dir, "entity_map.json");
+            File.WriteAllText(msh, "preloaded");
+            File.WriteAllText(map, """{"edges":{"7":[1,2]}}""");
+            var mesh = new MeshGeometryData
+            {
+                Nodes = { [1] = (0, 0, 0), [2] = (1, 0, 0), [3] = (0, 1, 0) },
+                Elements = { (1, 2, 3, null) },
+                Edges = { (1, 2) }
+            };
+            db.ImportMeshAfterMeshing(p, msh, mesh);
+            File.WriteAllText(map, """{"edges":{"9":[1,2]}}""");
+            mesh.Nodes[1] = (-1, 0, 0);
+            switch (failure)
+            {
+                case "sql":
+                    using (var conn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = p.DbPath, Pooling = false }.ToString()))
+                    {
+                        conn.Open();
+                        using var cmd = conn.CreateCommand();
+                        cmd.CommandText = "CREATE TRIGGER refuse BEFORE INSERT ON mesh_elements BEGIN SELECT RAISE(ABORT, 'test failure'); END";
+                        cmd.ExecuteNonQuery();
+                    }
+                    break;
+                case "element": mesh.Elements[0] = (1, 2, 99, null); break;
+                case "coordinate": mesh.Nodes[1] = (double.NaN, 0, 0); break;
+                case "map": File.WriteAllText(map, """{"edges":{"9":[1,99]}}"""); break;
+                case "empty": mesh.Elements.Clear(); break;
+            }
+            if (failure == "sql")
+                Assert.Throws<SqliteException>(() => db.ImportMeshAfterMeshing(p, msh, mesh));
+            else
+                Assert.Throws<InvalidDataException>(() => db.ImportMeshAfterMeshing(p, msh, mesh));
+            Assert.Equal(7, Assert.Single(p.MeshMap).GeoId);
+            Assert.Equal(7, Assert.Single(db.Load(p.DbPath).MeshMap).GeoId);
+            var previous = db.LoadMeshTables(p.DbPath);
+            Assert.Equal(0, previous.Nodes.Single(n => n.Id == 1).X);
+            Assert.Equal(7, Assert.Single(previous.EdgeSegs).GeoEdgeId);
+            Assert.Equal(3, Assert.Single(previous.Elements).N3);
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }

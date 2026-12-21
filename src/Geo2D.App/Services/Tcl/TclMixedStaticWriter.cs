@@ -63,6 +63,8 @@ public sealed class TclMixedStaticWriter
         public int ConvIter { get; set; } = TclConvergence.DefaultIter;
         /// <summary>工况准则偏离默认三元组时为真。</summary>
         public bool ConvExplicit { get; set; }
+        /// <summary>零厚度接触。无接触时为 null。</summary>
+        public ContactModel? Contact { get; set; }
     }
 
     public static bool IsMixedSupported(ProjectData project)
@@ -96,6 +98,8 @@ public sealed class TclMixedStaticWriter
         ArgumentNullException.ThrowIfNull(mesh);
         RemovedDruckerPrager.ThrowIfPresent(project);
         SoilMaterialMix.ThrowIfMultipleNonlinear(project);
+        var prepared = ContactMesh.PrepareStatic(project, mesh);
+        mesh = prepared.Mesh;
         TclMesh.RequireNonEmpty(mesh, "做混区 Tcl 求解。");
 
         var mats = project.Materials.ToDictionary(m => m.Id);
@@ -135,6 +139,13 @@ public sealed class TclMixedStaticWriter
             input.Fix, input.Springs, input.Disps,
             input.LoadsFx, input.LoadsFy, input.LoadsMz,
             input.Thickness, g, mid => input.Materials[mid].Density, input.BoundaryWarnings);
+        input.Contact = prepared.Model.HasGeometry ? prepared.Model : null;
+        if (input.Contact != null)
+        {
+            ContactMesh.CopySupports(input.Contact, input.Fix, input.Springs, input.Disps);
+            ContactMesh.HalveBoundaryLoads(input.Contact, mesh, input.LoadsFx, input.LoadsFy);
+            ContactLife.NoteUserFrictionInInitial(input.Contact, initialStep: true, activeStructs: null);
+        }
         return input;
     }
 
@@ -233,7 +244,9 @@ public sealed class TclMixedStaticWriter
         }
 
         TclMech.EmitFixes(sb, input.Fix, input.BoundaryWarnings);
+        ContactLife.EmitWarnings(sb, input.Contact);
         TclMech.EmitSupports(sb, input.Structs, input.Springs, input.Points);
+        ContactLife.Create(input.Contact)?.EmitStaticBirth(sb);
         TclMech.EmitLoadPattern(sb, "Linear", input.LoadsFx, input.LoadsFy, input.LoadsMz, input.Disps, inv);
 
         L("numberer RCM");
@@ -260,6 +273,8 @@ public sealed class TclMixedStaticWriter
         TclResultDump.EmitAveragedStress(sb, Path.GetFileName(stressOutName).Replace("\\", "/"));
         TclResultDump.EmitLocalForces(sb, Path.GetFileName(ForceOutName).Replace("\\", "/"));
         TclResultDump.EmitPlastic(sb, Path.GetFileName(PlasticOutName).Replace("\\", "/"));
+        ContactLife.EmitDump(sb, "contact.out", input.Contact);
+        TclReactions.Emit(sb, input.Springs);
         L("exit");
 
         File.WriteAllText(tclPath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));

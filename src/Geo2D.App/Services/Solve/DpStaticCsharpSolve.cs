@@ -101,7 +101,7 @@ public static class DpStaticCsharpSolve
 
         var dispPath = Path.Combine(resultsDir, TclDpStaticWriter.DispOutName);
         var stressPath = Path.Combine(resultsDir, TclDpStaticWriter.StressOutName);
-        WriteResultFiles(project, mesh, input, dispPath, stressPath, resultsDir, log);
+        WriteResultFiles(project, mesh, input, dispPath, stressPath, resultsDir, log, run.Output);
     }
 
     public static void WriteResultFiles(
@@ -111,7 +111,8 @@ public static class DpStaticCsharpSolve
         string dispPath,
         string stressPath,
         string resultsDir,
-        Action<string>? log = null)
+        Action<string>? log = null,
+        string? solverOutput = null)
     {
         if (!File.Exists(dispPath))
             throw new FileNotFoundException("缺少位移结果文件: " + dispPath, dispPath);
@@ -156,12 +157,8 @@ public static class DpStaticCsharpSolve
             ["vtu"] = vtu,
             ["applied_Fx"] = appliedFx,
             ["applied_Fy"] = appliedFy,
-            ["reaction_Rx"] = 0.0,
-            ["reaction_Ry"] = 0.0,
-            ["spring_Rx"] = 0.0,
-            ["spring_Ry"] = 0.0,
-            ["spring_max_def_m"] = 0.0,
         };
+        TclReactions.AddTo(res, solverOutput, input.Springs.Count > 0);
         File.WriteAllText(Path.Combine(resultsDir, "result.json"),
             PostJsonHelpers.ToText(res, indented: true), Encoding.UTF8);
 
@@ -199,6 +196,7 @@ public static class DpStaticCsharpSolve
                     ["disp"] = dispObj,
                     ["gp"] = gp,
                     ["structs"] = structs,
+                    ["contacts"] = ContactPost.ToJson(Path.Combine(resultsDir, "contact.out"), input.Contact),
                     ["applied"] = new JsonArray(appliedFx, appliedFy),
                     ["factors"] = new JsonObject(),
                 }

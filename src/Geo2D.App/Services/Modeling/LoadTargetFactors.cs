@@ -96,6 +96,11 @@ public static class LoadTargetFactors
     {
         var n = Clone(ld);
         if (Math.Abs(fac - 1.0) < 1e-15) return n;
+        // 求解器在荷载分量为空时采用默认值。先展开默认值，避免组合系数被跳过。
+        if (string.Equals(n.Type, "gravity", StringComparison.OrdinalIgnoreCase))
+            n.Gy ??= -TclHsStagedWriter.DefaultG;
+        if (string.Equals(n.Type, "hydrostatic", StringComparison.OrdinalIgnoreCase))
+            n.GammaW ??= TclNodalLoads.DefaultGammaW;
         if (n.Q1.HasValue) n.Q1 *= fac;
         if (n.Q2.HasValue) n.Q2 *= fac;
         if (n.Fx.HasValue) n.Fx *= fac;

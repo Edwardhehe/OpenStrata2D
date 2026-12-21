@@ -28,8 +28,12 @@ public static class TclMixedDof
     /// <summary>混 ndf 编号：与 DP 施工阶段相同（RCM + BandGeneral 已能算通带梁开挖）。</summary>
     public const string MixedNumbererLine = "numberer RCM";
 
-    /// <summary>混 ndf 求解器：对齐 DP 带梁开挖，不用 FullGeneral / 零增量 LoadControl。</summary>
+    /// <summary>混 ndf 求解器。没有接触时仍是 BandGeneral，本常量不因接触而改掉。</summary>
     public const string MixedSystemLine = "system BandGeneral";
+
+    /// <summary>只有本工程真有接触单元时才换非对称求解器。创建失败不得退回 BandGeneral。</summary>
+    public static string SystemLine(bool asymmetricContact) =>
+        asymmetricContact ? "system UmfPack" : MixedSystemLine;
 
     /// <summary>
     /// 混 ndf 收敛准则。Penalty 下 <c>NormDispIncr</c> 会把 Δu≈0 判成收敛，

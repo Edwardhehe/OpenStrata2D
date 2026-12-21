@@ -28,6 +28,10 @@ public static class PostSceneBuilder
                 // 梁孪生节点不在土网格表里：落到对应土节点。
                 if (n >= TclStructElems.StructNodeBase && n < TclStructElems.GenNodeBase)
                     d.Nodes.TryGetValue(n - TclStructElems.StructNodeBase, out p);
+                else if (ContactIds.IsBridgeNode((int)n))
+                    d.Nodes.TryGetValue(n - ContactIds.BridgeBase, out p);
+                else if (ContactIds.IsSplitNode((int)n))
+                    d.Nodes.TryGetValue(n - ContactIds.SplitNodeBase, out p);
                 else
                     return (0, 0);
             }
@@ -67,10 +71,9 @@ public static class PostSceneBuilder
             scene.Labels.Add(new SceneLabel(pa.X, pa.Y, "▼min " + F(vmin), Color.FromRgb(0x90, 0xD0, 0xFF)));
             scene.Labels.Add(new SceneLabel(pb.X, pb.Y, "▲max " + F(vmax), Color.FromRgb(0xFF, 0x90, 0x90)));
         }
-        if (vm.QueryPoint is { } qpt)
+        if (vm.QueryPoint is { } qpt && PostQuery.NearestResultNode(d, t, qpt.X, qpt.Y) is long qn)
         {
-            var (qx, qy) = qpt;
-            var qn = PostQuery.NearestNode(d, qx, qy); var qp = P(qn);
+            var qp = P(qn);
             var tick = 0.006 * Math.Max(1, scene.Extent);
             var g = new SceneLineGroup { Color = yellow, Thickness = 2 };
             g.Points.Add(new Point3D(qp.X - tick, qp.Y, 0.03)); g.Points.Add(new Point3D(qp.X + tick, qp.Y, 0.03));
@@ -96,12 +99,45 @@ public static class PostSceneBuilder
             var (pe, pp, pn) = PostPlastic.Count(t);
             scene.Legend.Add(new SceneLegendItem { Name = Loc.Get("Post.Legend.Plastic", pe, pp), Brush = new SolidColorBrush(Color.FromRgb(0xFF, 0x00, 0xC0)) });
         }
-        if (!vm.ShowContour) { scene.LegendTitle = vm.Diagram != DiagramKind.None ? $"{PostDiagrams.Label(vm.Diagram)}  [{tname}]" : tname; return; }
+        if (!vm.ShowContour)
+        {
+            scene.LegendTitle = vm.Diagram != DiagramKind.None ? $"{PostDiagrams.Label(vm.Diagram)}  [{tname}]" : tname;
+            if (vm.TabIndex == 7) DrawContacts(scene, t);
+            return;
+        }
         scene.LegendTitle = $"{vm.Quantity.Label}  [{tname}]" + (sc > 0 ? Loc.Get("Post.Legend.Deform", sc.ToString("G4", CultureInfo.InvariantCulture)) : "");
         for (int i = c.Bands.Count - 1; i >= 0; i--)
         {
             double a = lo + (hi - lo) * i / c.Bands.Count, b = lo + (hi - lo) * (i + 1) / c.Bands.Count;
             scene.Legend.Add(new SceneLegendItem { Name = $"{a:G4} ~ {b:G4}", Brush = new SolidColorBrush(c.Bands[i]) });
         }
+        if (vm.TabIndex == 7) DrawContacts(scene, t);
+    }
+
+    /// <summary>接触页：法向箭头指向该侧土，切向箭头沿切向。长度含影响长度，图例说明每延米要再除厚度。</summary>
+    private static void DrawContacts(SceneModel scene, PostTarget t)
+    {
+        var fn = new SceneLineGroup { Color = Color.FromRgb(0xC0, 0x20, 0x20), Thickness = 1.6 };
+        var ft = new SceneLineGroup { Color = Color.FromRgb(0x20, 0x60, 0xC0), Thickness = 1.2 };
+        var scale = Math.Max(scene.Extent, 1) * 0.04;
+        foreach (var c in t.Contacts)
+        {
+            var len = scale * Math.Min(1.5, Math.Abs(ContactPost.FnPerMetre(c)) / 100.0 + 0.25);
+            fn.Points.Add(new Point3D(c.X, c.Y, 0.04));
+            fn.Points.Add(new Point3D(c.X + c.Nx * len, c.Y + c.Ny * len, 0.04));
+            var tlen = scale * 0.6 * Math.Min(1.5, Math.Abs(ContactPost.FtPerMetre(c)) / 100.0 + 0.15);
+            var sign = Math.Sign(c.FtN);
+            if (sign == 0) sign = 1;
+            ft.Points.Add(new Point3D(c.X, c.Y, 0.04));
+            ft.Points.Add(new Point3D(c.X + c.Tx * tlen * sign, c.Y + c.Ty * tlen * sign, 0.04));
+            scene.Labels.Add(new SceneLabel(c.X, c.Y, ContactPost.FormatLine(c), Color.FromRgb(0x40, 0x20, 0x20)));
+        }
+        if (fn.Points.Count > 0) scene.LineGroups.Add(fn);
+        if (ft.Points.Count > 0) scene.LineGroups.Add(ft);
+        scene.Legend.Insert(0, new SceneLegendItem
+        {
+            Name = Loc.Get("Post.Contact.Hint"),
+            Brush = new SolidColorBrush(Color.FromRgb(0xC0, 0x20, 0x20)),
+        });
     }
 }

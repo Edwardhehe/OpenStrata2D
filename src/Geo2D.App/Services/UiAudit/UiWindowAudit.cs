@@ -212,6 +212,8 @@ public static class UiWindowAudit
         var reportPath = Path.Combine(outDir, "sizes.tsv");
         await File.WriteAllTextAsync(reportPath, report.ToString(), Encoding.UTF8);
         vm.AppendLog($"[ui-audit] done -> {reportPath}");
+        if (report.ToString().Contains("\tFAIL\t", StringComparison.Ordinal))
+            vm.AppendLog($"[ui-audit][error] {reportPath}");
     }
 
     static void WriteRow(StringBuilder report, MainViewModel vm, string name, Window w, string png)
@@ -241,6 +243,10 @@ public static class UiWindowAudit
             vm.Drawing.Selection.Add(id);
         }
         StructService.EnsureTemplates(p);
+        foreach (var t in p.StructTemplates)
+            if (vm.StructTemplates.All(x => x.Id != t.Id)) vm.StructTemplates.Add(t);
+        foreach (var s in p.Sections)
+            if (vm.Sections.All(x => x.Id != s.Id)) vm.Sections.Add(s);
         if (!p.StructMembers.Any())
         {
             var strut = p.StructTemplates.FirstOrDefault(t => t.Type == "strut")

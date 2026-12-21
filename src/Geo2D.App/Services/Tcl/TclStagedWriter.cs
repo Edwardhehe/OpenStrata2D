@@ -125,6 +125,8 @@ public sealed class TclStagedWriter
         /// <summary>与 fix 同向被跳过的弹簧说明，写出时 puts 到求解日志。</summary>
         public List<string> BoundaryWarnings { get; } = new();
         public TclStructElems.Plan? Structs { get; set; }
+        /// <summary>零厚度接触。无接触或墙从未激活时为 null。</summary>
+        public ContactModel? Contact { get; set; }
         /// <summary>当前分析工况的绝对收敛准则。</summary>
         public string ConvTest { get; set; } = TclConvergence.DefaultTest;
         public double ConvTol { get; set; } = TclConvergence.DefaultTol;
@@ -219,6 +221,13 @@ public sealed class TclStagedWriter
         input.Thickness = TclMech.ReadThickness(project);
         (input.ConvTest, input.ConvTol, input.ConvIter) = TclConvergence.Read(project);
         input.ConvExplicit = TclConvergence.IsExplicit(project);
+        ContactGuard.ThrowIfStagedBlocked(project, solveStages);
+        var contactEver = new HashSet<long>();
+        foreach (var stEarly in StageService.States(project, solveStages))
+            foreach (var sid in stEarly.Structs) contactEver.Add(sid);
+        var preparedContact = ContactMesh.Prepare(project, mesh, contactEver);
+        mesh = preparedContact.Mesh;
+        input.Contact = preparedContact.Model.HasGeometry ? preparedContact.Model : null;
         TclMesh.FillPoints(input.Points, mesh);
 
         foreach (var e in mesh.Elements)
@@ -258,6 +267,7 @@ public sealed class TclStagedWriter
         }
 
         Dictionary<int, double>? carriedHeads = null;
+        var stagedBody = new TclStageBody();
         for (var i = 0; i < ordered.Count; i++)
         {
             var stg = ordered[i];
@@ -288,6 +298,8 @@ public sealed class TclStagedWriter
             TclStageBoundary.CopyActive(
                 spec.Fix, spec.Springs, spec.Disps, boxFix, project, mesh, input.Points, input.Thickness,
                 spec.ActiveConstraints, input.BoundaryWarnings);
+            if (input.Contact != null)
+                ContactMesh.CopySupports(input.Contact, spec.Fix, spec.Springs, spec.Disps);
             foreach (var (id, preload) in st.Preload) spec.Preload[id] = preload;
             foreach (var (rid, rw) in st.WaterReg)
                 spec.WaterReg[rid] = rw;
@@ -306,6 +318,8 @@ public sealed class TclStagedWriter
                 spec.LoadsFx, spec.LoadsFy, project, mesh, input.Points, input.Cells, input.Thickness,
                 activeElementTags: spec.ActiveElements,
                 onlyLoadIds: spec.ActiveLoads);
+            if (input.Contact != null)
+                ContactMesh.HalveBoundaryLoads(input.Contact, mesh, spec.LoadsFx, spec.LoadsFy);
             TclNodalLoads.ApplyPointMoments(
                 spec.LoadsMz, project, mesh, input.Points, input.Structs,
                 onlyLoadIds: spec.ActiveLoads,
@@ -318,6 +332,8 @@ public sealed class TclStagedWriter
                     input.Points, input.Cells, spec.ActiveElements,
                     spec.LoadsFx, spec.LoadsFy, spec.WaterReg, input.Thickness);
             }
+            stagedBody.AddCorrections(input.Cells, input.Points, input.Thickness, spec.ActiveElements,
+                spec.Body, spec.LoadsFx, spec.LoadsFy);
             input.Stages.Add(spec);
         }
 
@@ -326,6 +342,10 @@ public sealed class TclStagedWriter
             && input.Materials.Values.All(m => m.UseTrueMc || m.IsHs);
         input.Geostatic = TclGeostatic.Resolve(
             project.InitMethod, supportK0, TclGeostatic.SurfaceIsLevel(PointsOf(stage0Cells, input.Points)));
+        ContactLife.NoteUserFrictionInInitial(
+            input.Contact,
+            input.Stages.Count > 0 && TclGeostatic.IsContactInitialStep(input.Geostatic.Effective),
+            input.Stages.Count > 0 ? input.Stages[0].ActiveStructs : null);
         if (input.Geostatic.Effective == TclGeostatic.Kind.K0)
         {
             var field = TclGeostatic.StressByElement(stage0Cells, input.Points, (rid, x) =>
@@ -362,22 +382,26 @@ public sealed class TclStagedWriter
         sb.AppendLine("wipe");
         sb.AppendLine("model basic -ndm 2 -ndf 2");
         TclConstraints.EmitWarnings(sb, input.BoundaryWarnings);
+        ContactLife.EmitWarnings(sb, input.Contact);
         var geo = input.Geostatic?.Effective ?? TclGeostatic.Kind.Gravity;
+        var contactInitial0 = TclGeostatic.IsContactInitialStep(geo);
+        var contactLife = ContactLife.Create(input.Contact);
+        var contactStages = input.Stages.Select(s =>
+            (InitialStress: false, Structs: s.ActiveStructs)).ToList();
+        if (contactStages.Count > 0)
+            contactStages[0] = (contactInitial0, input.Stages[0].ActiveStructs);
+        var contactUmf = input.Contact?.NeedsUmfPack(contactStages) == true;
         var nilStep = geo == TclGeostatic.Kind.K0
             && (input.Geostatic?.NilStep == true
                 || (input.Stages.Count > 0 && Stage0HasExternalAction(input.Stages[0])));
-        // 混区重力：HS 没有 InitialStateAnalysisWrapper。off 会 Domain::revertToStart，
-        // HS 应力被清零且基础材料没有初应力、不会重新播种。弹性若仍靠 wrapper 跨过这次
-        // revert，就不能只停掉 HS 那一侧。这里两侧都不包 wrapper、也不写 on/off，
-        // 改用与 TclHsStagedWriter 相同的阶段 0 位移基线。
-        var hsGravityBaseline = input.HasHs && geo == TclGeostatic.Kind.Gravity;
+        // 重力初始化保留单元的提交状态，仅从后续阶段的输出位移中扣除阶段 0 位移。
+        // OpenSees 3.8 的 InitialStateAnalysis on 在退出时可能触发访问冲突。
+        var gravityBaseline = geo == TclGeostatic.Kind.Gravity;
         sb.AppendLine($"puts \"{TclGeostatic.Banner} {input.Geostatic?.TclName ?? "gravity"} fallback={input.Geostatic?.Fallback ?? ""}\"");
 
-        // 纯弹性/摩尔-库仑重力：InitialStateAnalysisWrapper 在 off 时记下 ε₀，位移清零后仍能重现应力。
         // K0：阶段 0 单元按单元写入初始应力，不用这层包装。后面才激活的单元引用区域材料号，
         // 这里同时写出不带初应力的基础材料，避免材料号未定义。弹性土走不到 K0。
         var k0Mat = new Dictionary<int, int>();
-        const long isaBase = 100_000;
         if (geo == TclGeostatic.Kind.K0)
         {
             var nextMid = 100_000;
@@ -400,39 +424,9 @@ public sealed class TclStagedWriter
                         tag, m.C, m.PhiDeg, m.PsiDeg, m.E, m.Nu, m.Density, tp));
                 }
             }
-            foreach (var mid in input.Materials.Keys.OrderBy(x => x))
-                AppendUnstressedBaseMaterial(sb, mid, input.Materials[mid], inv);
         }
-        else
-        {
-            var wrap = geo == TclGeostatic.Kind.Gravity && !hsGravityBaseline;
-            foreach (var mid in input.Materials.Keys.OrderBy(x => x))
-            {
-                var m = input.Materials[mid];
-                var tag = wrap && !m.IsHs ? mid + isaBase : mid;
-                if (m.IsHs)
-                {
-                    var args = string.Join(" ", m.HsProps16.Select(x => x.ToString("G17", inv)));
-                    var rho = m.Density.ToString("G8", inv);
-                    sb.AppendLine($"nDMaterial HardeningSoil {mid} {args} {rho}");
-                    continue;
-                }
-                if (m.UseTrueMc)
-                    sb.AppendLine(TclDpStaticWriter.FormatMcNdmLine(
-                        tag, m.C, m.PhiDeg, m.PsiDeg, m.E, m.Nu, m.Density));
-                else if (m.IsDp)
-                    throw new InvalidOperationException(
-                        "求解记录要求写出 Drucker-Prager，产品已移除该本构，无法求解，也不会改为摩尔-库仑或弹性。");
-                else
-                    sb.AppendLine(string.Create(inv,
-                        $"nDMaterial ElasticIsotropic {tag} {m.E:G8} {m.Nu:G8} {m.Density:G8}"));
-                if (wrap)
-                {
-                    sb.AppendLine($"nDMaterial InitialStateAnalysisWrapper {mid} {tag} 2");
-                    sb.AppendLine($"puts {{ISA_WRAP mat={mid} base={tag}}}");
-                }
-            }
-        }
+        foreach (var mid in input.Materials.Keys.OrderBy(x => x))
+            AppendUnstressedBaseMaterial(sb, mid, input.Materials[mid], inv);
 
         sb.AppendLine("timeSeries Linear 1");
         if (TclElementLife.LaterStageActivates(input.Stages.Select(s => (IReadOnlyCollection<int>)s.ActiveElements)))
@@ -460,6 +454,7 @@ public sealed class TclStagedWriter
             foreach (var n in conn)
             {
                 if (!nodesCreated.Add(n)) continue;
+                droppedAll.Remove(n);
                 var (x, y) = input.Points[n];
                 TclMesh.EmitNode(sb, n, x, y, inv);
                 if (spec.Fix.TryGetValue(n, out var fx) && (fx.FixUx != 0 || fx.FixUy != 0))
@@ -473,6 +468,7 @@ public sealed class TclStagedWriter
         void EnsureLooseNode(int n, StageSpec spec)
         {
             if (!nodesCreated.Add(n)) return;
+            droppedAll.Remove(n);
             if (!input.Points.TryGetValue(n, out var xy)) return;
             TclMesh.EmitNode(sb, n, xy.X, xy.Y, inv);
             if (spec.Fix.TryGetValue(n, out var ff) && (ff.FixUx != 0 || ff.FixUy != 0))
@@ -525,20 +521,13 @@ public sealed class TclStagedWriter
             var active = spec.ActiveElements;
             var removed = prevActive.Except(active).OrderBy(x => x).ToList();
             var born = active.Except(prevActive).OrderBy(x => x).ToList();
-            var nameEsc = TclEscape(spec.Name);
+            var nameEsc = TclResultDump.EscapeLabel(spec.Name);
 
             sb.AppendLine(string.Create(inv, $"puts \"STAGE_BEGIN={si}:{nameEsc}\""));
             if (spec.Seepage)
                 sb.AppendLine(string.Create(inv, $"puts \"STAGE_SEEPAGE={si}\""));
             if (spec.Srm)
                 sb.AppendLine(string.Create(inv, $"puts \"STAGE_SRM={si}\""));
-            // 纯弹性/摩尔-库仑重力：ISA on→analyze→off。材料已包 InitialStateAnalysisWrapper，off 才能保留应力。
-            // 含 HS 的重力不走这条，见 hsGravityBaseline。
-            if (si == 0 && geo == TclGeostatic.Kind.Gravity && !hsGravityBaseline)
-            {
-                sb.AppendLine("InitialStateAnalysis on");
-                sb.AppendLine("puts {ISA_ON stage0}");
-            }
 
             // 钝化：单元退出计算；孤立节点先重写荷载模式再删除（否则 analyze 会访问已释放节点）。
             var aliveNodes = new HashSet<int>();
@@ -559,8 +548,10 @@ public sealed class TclStagedWriter
                     {
                         if (n >= TclStructElems.StructNodeBase && n < TclStructElems.GenNodeBase)
                         {
-                            // 孪生的土侧源点由 equalDOF 引用，必须保留。
+                            // 接触土节点不因孪生而留下。挖掉的一侧必须能删节点，接触单元已在 Retire 里先拆掉。
                             var soil = n - TclStructElems.StructNodeBase;
+                            if (input.Contact != null && input.Contact.IsContactSoil(soil))
+                                continue;
                             if (stagePlan.Twins.ContainsKey(soil))
                                 aliveNodes.Add(soil);
                         }
@@ -571,6 +562,9 @@ public sealed class TclStagedWriter
                     }
                 }
             }
+            // 第 0 步仍按初应力捆绑；之后建接触直接按用户 μ。
+            var tieInitial = si == 0 && contactInitial0;
+            contactLife?.Retire(sb, aliveNodes, spec.ActiveStructs, tieInitial);
             if (removed.Count > 0)
             {
                 // 自重写在单元体力上：remove element 时重量与刚度一并精确消失，
@@ -649,6 +643,9 @@ public sealed class TclStagedWriter
                         TclStageRamp.ApplyStagePreload(sub, spec.Preload);
                         // 上一阶段开挖删掉的土节点（构件端点）必须先补建，再写 truss/构件。
                         EnsureStructEndNodes(sub, spec);
+                        foreach (var rec in sub.Members)
+                            foreach (var mn in rec.Nodes)
+                                droppedAll.Remove(mn);
                         var mark = sb.Length;
                         structMatTag = TclStructElems.Emit(sb, sub, input.Points, emitEqualDof: true, matTag0: structMatTag);
                         // model basic 会清空 TimeSeries。阶段 0 的 pattern Plain … 1 必须在这次重建之后仍能找到 tag 1。
@@ -658,6 +655,17 @@ public sealed class TclStagedWriter
                 }
             }
 
+            // 梁单元已经 remove element。这里再删悬空中介点和孪生，Engage 才能在再次出生时重建并 setNodeDisp。
+            contactLife?.DropUnusedNodes(
+                sb,
+                ContactLife.ActiveMemberNodes(input.Structs, spec.ActiveStructs),
+                n =>
+                {
+                    nodesCreated.Remove(n);
+                    droppedAll.Add(n);
+                });
+            contactLife?.Engage(sb, aliveNodes, spec.ActiveStructs, tieInitial, spec.Fix);
+
             // 钝化时已在 TclElementLife.Deactivate 里重写 pattern 并删孤立节点，这里不再重复。
 
             foreach (var (n, _, _) in spec.Springs)
@@ -666,14 +674,14 @@ public sealed class TclStagedWriter
                 EnsureLooseNode(n, spec);
             bc.Sync(sb, spec.Fix, spec.Springs, input.Points, nodesCreated);
             if (spec.ResetDisp)
-                TclStageBoundary.EmitResetBaseline(sb, subtractGeo: hsGravityBaseline && si > 0);
+                TclStageBoundary.EmitResetBaseline(sb, subtractGeo: gravityBaseline && si > 0);
 
-            // 荷载：阶段 0 全量；之后按增量重建 pattern
+            // 荷载：阶段 0 全量；之后按增量重建 pattern。
             var nsteps = Math.Max(spec.NSteps, 1);
             if (si == 0)
             {
                 sb.AppendLine("setTime 0.0");
-                sb.AppendLine("system BandGeneral");
+                sb.AppendLine(TclMixedDof.SystemLine(contactUmf));
                 sb.AppendLine("numberer RCM");
                 sb.AppendLine(TclMixedDof.ConstraintsLine(
                     input.Structs, springsOrDisps: input.Springs.Count > 0 || input.Disps.Count > 0));
@@ -730,8 +738,7 @@ public sealed class TclStagedWriter
                 // si>0 统一重建荷载模式：移除旧 pattern，再按「上一阶段节点力」为基线、
                 // 「本阶段增量」为坡道写出。自重不在此列——它写在单元体力上，随单元生死自动加减，
                 // 因此开挖时无需任何释放力补偿（对齐官方 excavation.tcl）。
-                // 禁用 loadConst：OpenSees 会把「未 analyze / 被 InitialStateAnalysis off 重置」的 pattern
-                // 冻结在因子 0——orphan 回调刚重建的基线与 gravity 初始化后的自重 pattern 都会被清零。
+                // 未经分析的新荷载模式不能用 loadConst 冻结，否则会把基线因子固定为 0。
                 if (patternTags.Count > 0)
                 {
                     foreach (var ptag in patternTags)
@@ -759,15 +766,15 @@ public sealed class TclStagedWriter
 
                 // Constant 基线：上一阶段（与已提交状态平衡）的节点外力，首个子步残差≈0；
                 // 自重不在节点力里，故开挖后基线天然只剩存活单元承受的外载。
-                // 本阶段刚删掉的节点（droppedNodes）不能再出现在 pattern 里：OpenSees 会报
+                // 已经删掉的节点（含上一阶段挖掉的对分节点）不能再出现在 pattern 里：OpenSees 会报
                 // «no node with tag … exists» 并拒绝整个 pattern 块，后续荷载与 sp 全部丢失。
                 pat++;
                 patternTags.Add(pat);
                 sb.AppendLine($"timeSeries Constant {2200 + si}");
                 sb.AppendLine($"pattern Plain {pat} {2200 + si} {{");
                 TclNodalLoads.AppendNodalLoadLines(sb,
-                    WithoutDropped(prevLoadsFx, droppedNodes), WithoutDropped(prevLoadsFy, droppedNodes),
-                    WithoutDropped(prevLoadsMz, droppedNodes), inv);
+                    WithoutDropped(prevLoadsFx, droppedAll), WithoutDropped(prevLoadsFy, droppedAll),
+                    WithoutDropped(prevLoadsMz, droppedAll), inv);
                 if (spec.Disps.Count > 0)
                     TclConstraints.EmitImposedDisp(sb, TclStageRamp.LiveDisps(spec.Disps, droppedAll));
                 sb.AppendLine("}");
@@ -784,7 +791,7 @@ public sealed class TclStagedWriter
                 sb.AppendLine("}");
 
                 sb.AppendLine("wipeAnalysis");
-                sb.AppendLine("system BandGeneral");
+                sb.AppendLine(TclMixedDof.SystemLine(contactUmf));
                 sb.AppendLine("numberer RCM");
                 sb.AppendLine(TclMixedDof.ConstraintsLine(
                     input.Structs, springsOrDisps: input.Springs.Count > 0 || input.Disps.Count > 0));
@@ -807,7 +814,7 @@ public sealed class TclStagedWriter
             {
                 sb.AppendLine($"set fp [open \"{dispOut}\" w]");
                 sb.AppendLine("foreach n [getNodeTags] {");
-                if (hsGravityBaseline && si > 0)
+                if (gravityBaseline && si > 0)
                 {
                     sb.AppendLine("  set _ux [expr {[info exists _geoUx($n)] ? [nodeDisp $n 1] - $_geoUx($n) : [nodeDisp $n 1]}]");
                     sb.AppendLine("  set _uy [expr {[info exists _geoUy($n)] ? [nodeDisp $n 2] - $_geoUy($n) : [nodeDisp $n 2]}]");
@@ -827,20 +834,11 @@ public sealed class TclStagedWriter
             }
             TclResultDump.EmitLocalForces(sb, ForceOutName(si));
             TclResultDump.EmitPlastic(sb, PlasticOutName(si));
-            // 纯弹性/摩尔-库仑重力：先写出本步沉降，再 ISA off，后续阶段从零位移、已有应力接着算。
-            // 含 HS 的重力不 revert：记下阶段 0 位移，后续阶段输出时减去，应力留在单元里。
-            if (si == 0 && geo == TclGeostatic.Kind.Gravity)
+            ContactLife.EmitDump(sb, $"contact_{si}.out", input.Contact);
+            if (si == 0 && gravityBaseline)
             {
-                if (hsGravityBaseline)
-                {
-                    sb.AppendLine("foreach n [getNodeTags] { set _geoUx($n) [nodeDisp $n 1]; set _geoUy($n) [nodeDisp $n 2] }");
-                    sb.AppendLine("puts {GRAVITY_DISP_BASELINE}");
-                }
-                else
-                {
-                    sb.AppendLine("InitialStateAnalysis off");
-                    sb.AppendLine("puts {ISA_OFF stage0 keep stress u=0}");
-                }
+                sb.AppendLine("foreach n [getNodeTags] { set _geoUx($n) [nodeDisp $n 1]; set _geoUy($n) [nodeDisp $n 2] }");
+                sb.AppendLine("puts {GRAVITY_DISP_BASELINE}");
             }
             sb.AppendLine($"puts STAGE_END={si}");
 
@@ -851,6 +849,7 @@ public sealed class TclStagedWriter
             prevLoadsMz = new Dictionary<int, double>(spec.LoadsMz);
         }
 
+        TclReactions.Emit(sb, input.Stages[^1].Springs);
         sb.AppendLine("puts STAGED_OK");
         // 不调用 wipe/exit 强制拆域：真 MC DLL 析构可能 AV；进程结束即可。
         sb.AppendLine("exit 0");
@@ -880,21 +879,20 @@ public sealed class TclStagedWriter
         ArgumentNullException.ThrowIfNull(spec);
         spec.Gravity = g;
 
-        var gravity = new List<LoadModel>();
+        var gravity = new List<(LoadModel Load, HashSet<long>? Regions)>();
         foreach (var ld in loads ?? Array.Empty<LoadModel>())
         {
             if (string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(ld.Type, "body", StringComparison.OrdinalIgnoreCase))
-                gravity.Add(ld);
+                || (spec.ActiveLoads.Contains(ld.Id) && string.Equals(ld.Type, "body", StringComparison.OrdinalIgnoreCase)))
+                gravity.Add((ld, TclNodalLoads.TargetRegions(ld)));
         }
         if (gravity.Count == 0) return;
 
         // 渗流/水位只在确有时才参与，避免给每个单元做无谓的插值。
-        var wetActive = spec.Seepage || spec.WaterReg.Values.Any(w => !w.IsDry);
-        var activeList = spec.ActiveElements
-            .OrderBy(t => t)
-            .Select(t => input.Cells.FirstOrDefault(c => c.Tag == t))
-            .Where(c => c.Conn is not null)
+        var wetActive = spec.SeepHeads is { Count: > 0 } || spec.Seepage || spec.WaterReg.Values.Any(w => !w.IsDry);
+        var activeList = input.Cells
+            .Where(c => spec.ActiveElements.Contains(c.Tag))
+            .OrderBy(c => c.Tag)
             .ToList();
 
         foreach (var (etag, conn, rid) in input.Cells)
@@ -905,8 +903,9 @@ public sealed class TclStagedWriter
 
             var rho = mat.Density;
             double bx = 0, by = 0;
-            foreach (var ld in gravity)
+            foreach (var (ld, regions) in gravity)
             {
+                if (regions != null && !regions.Contains(rid)) continue;
                 if (string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase))
                 {
                     bx += rho * (ld.Gx ?? 0.0);
@@ -1045,6 +1044,8 @@ public sealed class TclStagedWriter
                 sub.Twins[soil] = tw;
                 if (full.PyK.TryGetValue(soil, out var kn))
                     sub.PyK[soil] = kn;
+                if (full.ContactSoils.Contains(soil))
+                    sub.ContactSoils.Add(soil);
             }
         }
         foreach (var (gn, g) in full.Gen)
@@ -1085,9 +1086,6 @@ public sealed class TclStagedWriter
             if (!dropped.Contains(n)) outl[n] = v;
         return outl;
     }
-
-    private static string TclEscape(string s) =>
-        (s ?? "").Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
 
     /// <summary>
     /// 写出一步静力。混自由度且没有显式工况准则时用不平衡力准则，其余用工况准则。失败则 <c>exit $ok</c>。

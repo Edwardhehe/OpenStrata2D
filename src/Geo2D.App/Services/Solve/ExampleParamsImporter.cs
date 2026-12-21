@@ -73,6 +73,23 @@ public static class ExampleParamsImporter
             Name = Str(c, "name") ?? "",
             Stage = (int)(Num(c, "stage") ?? 1),
         }).ToList();
+        var caseIds = project.Cases.Select(c => c.Id).ToHashSet();
+        project.Combos = ReadArray(root, "combos").Select(c =>
+        {
+            var id = Long(c, "id");
+            var items = new List<string>();
+            foreach (var pair in ReadArray(c, "items"))
+            {
+                if (pair.ValueKind != JsonValueKind.Array || pair.GetArrayLength() != 2 ||
+                    pair[0].ValueKind != JsonValueKind.Number || !pair[0].TryGetInt64(out var caseId) ||
+                    !caseIds.Contains(caseId) || pair[1].ValueKind != JsonValueKind.Number ||
+                    !pair[1].TryGetDouble(out var factor) || !double.IsFinite(factor))
+                    throw new JsonException(Loc.Get("Combo.InvalidItem", id));
+                items.Add(FormattableString.Invariant($"C{caseId}*{factor:R}").Replace("E+", "E"));
+            }
+            if (items.Count == 0) throw new JsonException(Loc.Get("Combo.InvalidItem", id));
+            return new LoadComboModel { Id = id, Name = Str(c, "name") ?? "", ItemsText = string.Join("+", items) };
+        }).ToList();
         project.Refinements = ReadArray(root, "refinements").Select((r, i) => new MeshRefinementModel
         {
             Id = LongOpt(r, "id") ?? (i + 1),

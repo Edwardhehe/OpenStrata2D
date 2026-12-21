@@ -39,6 +39,12 @@ public static class TclStructElems
         ArgumentNullException.ThrowIfNull(points);
         ArgumentNullException.ThrowIfNull(plan);
         if (points.TryGetValue(tag, out var p)) return p;
+        // 接触中介点必须先于 p-y（70_000_000）判断，否则 40_000_000 段会被当成 p-y 再减错。
+        if (ContactIds.IsBridgeNode(tag))
+        {
+            var soil = tag - ContactIds.BridgeBase;
+            if (points.TryGetValue(soil, out p)) return p;
+        }
         if (tag >= PyBridgeNodeBase)
         {
             var soil = tag - PyBridgeNodeBase;
@@ -63,6 +69,10 @@ public static class TclStructElems
         public Dictionary<int, (double X, double Y, int Ndf)> Gen { get; } = new();
         /// <summary>p-y 弹簧刚度（N/m）：soil -> kn；键存在即该孪生走 spring 界面而非 equalDOF(soil,twin)。</summary>
         public Dictionary<int, double> PyK { get; } = new();
+        /// <summary>接触墙的土节点。这些节点不在这里 equalDOF 到孪生，交给 ContactLife。</summary>
+        public HashSet<int> ContactSoils { get; } = new();
+        /// <summary>接触墙的节点链（原土节点，沿构件方向）。</summary>
+        public List<ContactChain> ContactChains { get; } = new();
         public List<(int Tag, int I, int J, double A, double E, double Izz)> Beams { get; } = new();
         public List<(int Tag, int I, int J, double A, double E, string MatKind, double Prestress)> Trusses { get; } = new();
         public HashSet<int> RotFix { get; } = new(); // twin or gen node tags
@@ -74,6 +84,18 @@ public static class TclStructElems
         public bool HasTwins => Twins.Count > 0;
         public bool HasGen => Gen.Count > 0;
         public bool HasPy => PyK.Count > 0;
+    }
+
+    /// <summary>一条接触梁沿网格的原土节点链，以及分布刚度（N/m³）。</summary>
+    public sealed class ContactChain
+    {
+        public long MemberId { get; init; }
+        public string Name { get; init; } = "";
+        public double Mu { get; init; }
+        public double Kn { get; init; }
+        public double Kt { get; init; }
+        public bool IgnoreFriction { get; init; }
+        public List<int> Soils { get; init; } = new();
     }
 
     public sealed class MemberRec
@@ -91,7 +113,7 @@ public static class TclStructElems
     /// <summary>
     /// 是否为本步 C# Tcl 可承载的结构：梁/桁架/仅受压桁架/支撑弹簧（Element=spring），锚杆（可含预应力），以及梁 p-y（Interface=spring）；
     /// 端点未落网格时由 GEN 节点承接（不再因此拒用）。
-    /// Interface：spring 仅梁走 p-y；非梁 Interface=spring 及其它未知界面按 bonded 处理（对齐胖脚本 py=beam and spring）。
+    /// Interface：空白当 bonded；spring / py 为 p-y；contact 为零厚度接触。未知词记入原因并在求解前拒绝，不再静默当成 bonded。
     /// 仍排除：缺模板、锚杆非 truss、无可提取边、BondEdges 用于非锚杆等。
     /// 无构件时返回 true（调用方按 Count 判断）。
     /// </summary>
@@ -113,6 +135,18 @@ public static class TclStructElems
                 continue;
             }
             var isAnchor = string.Equals(t.Type, "anchor", StringComparison.OrdinalIgnoreCase);
+            string iface;
+            try { iface = StructInterface.Canonical(t.Interface); }
+            catch (InvalidOperationException ex)
+            {
+                reasons.Add(ex.Message);
+                continue;
+            }
+            if (iface == StructInterface.Contact && !StructInterface.IsContactBeamType(t))
+            {
+                reasons.Add(Loc.Get("Contact.Err.NotBeam"));
+                continue;
+            }
             EquivSection eq;
             try { eq = StructService.Equivalent(project, t); }
             catch (Exception ex)
@@ -236,6 +270,8 @@ public static class TclStructElems
         {
             var t = project.StructTemplates.First(x => x.Id == m.TemplateId);
             var eq = StructService.Equivalent(project, t);
+            if (StructInterface.Canonical(t.Interface) == StructInterface.Contact && eq.Element != "beam")
+                throw new InvalidOperationException(Loc.Get("Contact.Err.NotBeam"));
             var rec = new MemberRec { Id = m.Id, Name = m.Name, Element = eq.Element };
             var k = 0;
             var isAnchor = string.Equals(t.Type, "anchor", StringComparison.OrdinalIgnoreCase);
@@ -249,13 +285,19 @@ public static class TclStructElems
             }
             else if (eq.Element == "beam")
             {
-                var iface = string.IsNullOrWhiteSpace(t.Interface) ? "bonded" : t.Interface.Trim();
-                var isPy = iface.Equals("spring", StringComparison.OrdinalIgnoreCase);
+                var iface = StructInterface.Canonical(t.Interface);
+                if (iface == StructInterface.Contact)
+                    ContactGuard.ThrowIfNotBeam(t);
+                var isPy = iface == StructInterface.Spring;
+                var isContact = iface == StructInterface.Contact;
                 var kn = (t.K is double tk && tk > 0) ? tk : 1e7;
                 var xyChain = ResolveBeamXy(project, mesh, m, points, edgeById, geoPts, tol, lc);
                 if (xyChain.Count < 2)
-                    throw new InvalidOperationException($"梁构件 {m.Name}：未提取到至少 2 个点。");
+                    throw new InvalidOperationException(isContact
+                        ? Loc.Get("Contact.Err.NoChain", m.Name)
+                        : $"梁构件 {m.Name}：未提取到至少 2 个点。");
                 var mech = new List<int>();
+                var contactSoils = new List<int>();
                 foreach (var (x, y) in xyChain)
                 {
                     var (b, s) = MechNode(x, y, beam: true);
@@ -265,6 +307,26 @@ public static class TclStructElems
                         if (!plan.PyK.TryGetValue(soil, out var oldKn) || kn > oldKn)
                             plan.PyK[soil] = kn;
                     }
+                    if (isContact && s is int cs && (contactSoils.Count == 0 || contactSoils[^1] != cs))
+                    {
+                        contactSoils.Add(cs);
+                        plan.ContactSoils.Add(cs);
+                    }
+                }
+                if (isContact)
+                {
+                    if (contactSoils.Count < 2)
+                        throw new InvalidOperationException(Loc.Get("Contact.Err.NoChain", m.Name));
+                    plan.ContactChains.Add(new ContactChain
+                    {
+                        MemberId = m.Id,
+                        Name = string.IsNullOrWhiteSpace(m.Name) ? t.Name : m.Name,
+                        Mu = StructInterface.MuOf(t),
+                        Kn = StructInterface.KnOf(t),
+                        Kt = StructInterface.KtOf(t),
+                        IgnoreFriction = StructInterface.IgnoreFrictionOf(t),
+                        Soils = contactSoils
+                    });
                 }
                 if (mech.Count < 2)
                     throw new InvalidOperationException($"梁构件 {m.Name}：未提取到至少 2 个力学节点。");
@@ -442,14 +504,17 @@ public static class TclStructElems
         foreach (var n in plan.Pins.OrderBy(x => x))
         {
             if (n < StructNodeBase)
-                sb.AppendLine($"fix {n} 1 1");
+            {
+                sb.AppendLine($"set _pindirs [getFixedDOFs {n}]");
+                sb.AppendLine($"if {{1 ni $_pindirs || 2 ni $_pindirs}} {{fix {n} [expr {{1 ni $_pindirs}}] [expr {{2 ni $_pindirs}}]}}");
+            }
         }
 
         var smt = matTag0;
         foreach (var s in twinList)
         {
             var tw = plan.Twins.TryGetValue(s, out var ttw) ? ttw : StructNodeBase + s;
-            if (plan.PyK.TryGetValue(s, out var kn))
+                if (plan.PyK.TryGetValue(s, out var kn))
             {
                 if (!points.TryGetValue(s, out var xy))
                     throw new InvalidOperationException($"p-y 土体节点 {s} 不在网格中。");
@@ -462,6 +527,10 @@ public static class TclStructElems
                 EmitNodeGuarded(sb, inv, br, xy.X, xy.Y);
                 sb.AppendLine($"element zeroLength {et} {s} {br} -mat {mx} {my} -dir 1 2");
                 EmitEqualTrans(sb, br, tw);
+            }
+            else if (plan.ContactSoils.Contains(s))
+            {
+                // 接触不在这里把土和孪生焊死。未激活时的捆绑、激活时的中介点由 ContactLife 写。
             }
             else if (emitEqualDof)
             {
@@ -504,14 +573,22 @@ public static class TclStructElems
     /// 罚函数把几十毫米沉降当约束残差，<c>NormDispIncr</c> 会把 Δu≈0 判成收敛，梁 <c>localForce</c> 全 0。
     /// 缺节点（开挖删土）时跳过。
     /// </summary>
-    public static void EmitEqualTrans(StringBuilder sb, int master, int slave)
+    /// <summary>
+    /// 平动对齐后再 <c>equalDOF 1 2</c>。已固定的自由度不要写 <c>setNodeDisp</c>（线弹性边界和地节点同样禁止）。
+    /// <paramref name="equalDof"/> 为 false 时只对齐，用于接触中介点出生：相对位移为 0，初力为 0。
+    /// </summary>
+    public static void EmitEqualTrans(StringBuilder sb, int master, int slave, bool alignUx = true, bool alignUy = true, bool equalDof = true)
     {
         ArgumentNullException.ThrowIfNull(sb);
         sb.AppendLine(
-            $"if {{[lsearch -exact [getNodeTags] {master}] >= 0 && [lsearch -exact [getNodeTags] {slave}] >= 0}} {{ " +
-            $"catch {{setNodeDisp {slave} 1 [nodeDisp {master} 1] -commit}}; " +
-            $"catch {{setNodeDisp {slave} 2 [nodeDisp {master} 2] -commit}}; " +
-            $"equalDOF {master} {slave} 1 2 }}");
+            $"if {{[lsearch -exact [getNodeTags] {master}] >= 0 && [lsearch -exact [getNodeTags] {slave}] >= 0}} {{");
+        if (alignUx)
+            sb.AppendLine($"  catch {{setNodeDisp {slave} 1 [nodeDisp {master} 1] -commit}}");
+        if (alignUy)
+            sb.AppendLine($"  catch {{setNodeDisp {slave} 2 [nodeDisp {master} 2] -commit}}");
+        if (equalDof)
+            sb.AppendLine($"  equalDOF {master} {slave} 1 2");
+        sb.AppendLine("}");
     }
 
     private static (double A, double E, string Kind) TrussSection(
@@ -622,6 +699,7 @@ public static class TclStructElems
         Func<int, int, double> distMech)
     {
         var seq = new List<int>();
+        var edgeCount = 0;
         foreach (var eid in eids)
         {
             var segs = mesh.EdgeSegs
@@ -655,11 +733,20 @@ public static class TclStructElems
             }
             if (seq.Count > 0 && edgeNodes.Count > 0)
             {
+                // 拼接第二条边时，若首条边本身在网格分段里与第二条边反向，则先翻转首段，避免首尾折返重叠。
+                if (edgeCount == 1)
+                {
+                    var dTail = Math.Min(distMech(seq[^1], edgeNodes[0]), distMech(seq[^1], edgeNodes[^1]));
+                    var dHead = Math.Min(distMech(seq[0], edgeNodes[0]), distMech(seq[0], edgeNodes[^1]));
+                    if (dHead < dTail)
+                        seq.Reverse();
+                }
                 if (edgeNodes[^1] == seq[^1] || distMech(edgeNodes[^1], seq[^1]) < distMech(edgeNodes[0], seq[^1]))
                     edgeNodes.Reverse();
                 if (edgeNodes[0] == seq[^1]) edgeNodes = edgeNodes.Skip(1).ToList();
             }
             seq.AddRange(edgeNodes);
+            if (edgeNodes.Count > 0) edgeCount++;
         }
         return seq;
     }
@@ -707,6 +794,7 @@ public static class TclStructElems
 
         var eids = GeometryService.ParseEdges(m.EdgesJson).Select(Math.Abs).ToList();
         var seq = new List<(double X, double Y)>();
+        var edgeCount = 0;
         foreach (var eid in eids)
         {
             var segs = mesh.EdgeSegs
@@ -735,12 +823,21 @@ public static class TclStructElems
             }
             if (seq.Count > 0 && edgeXy.Count > 0)
             {
+                // 拼接第二条边时，若首条边方向与第二条边相反，先翻转首段，避免生成折返重叠梁。
+                if (edgeCount == 1)
+                {
+                    var dTail = Math.Min(Dist(seq[^1], edgeXy[0]), Dist(seq[^1], edgeXy[^1]));
+                    var dHead = Math.Min(Dist(seq[0], edgeXy[0]), Dist(seq[0], edgeXy[^1]));
+                    if (dHead < dTail)
+                        seq.Reverse();
+                }
                 if (Dist(edgeXy[^1], seq[^1]) < Dist(edgeXy[0], seq[^1]))
                     edgeXy.Reverse();
                 if (Dist(edgeXy[0], seq[^1]) < tol * tol)
                     edgeXy = edgeXy.Skip(1).ToList();
             }
             seq.AddRange(edgeXy);
+            if (edgeXy.Count > 0) edgeCount++;
         }
         return seq;
     }
@@ -826,11 +923,13 @@ public static class TclStructElems
     {
         foreach (var (n, (px, py)) in points)
         {
+            if (ContactIds.IsSplitNode(n)) continue;
             if (Math.Abs(px - x) < tol && Math.Abs(py - y) < tol) return n;
         }
         int? best = null; var bestD = double.MaxValue;
         foreach (var (n, (px, py)) in points)
         {
+            if (ContactIds.IsSplitNode(n)) continue;
             var d = Math.Sqrt((px - x) * (px - x) + (py - y) * (py - y));
             if (d < bestD) { bestD = d; best = n; }
         }
@@ -842,6 +941,7 @@ public static class TclStructElems
         int? best = null; var bestD = double.MaxValue;
         foreach (var (n, (px, py)) in points)
         {
+            if (ContactIds.IsSplitNode(n)) continue;
             var d = (px - x) * (px - x) + (py - y) * (py - y);
             if (d < bestD) { bestD = d; best = n; }
         }

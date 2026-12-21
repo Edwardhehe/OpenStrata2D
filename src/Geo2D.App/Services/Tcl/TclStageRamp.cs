@@ -36,7 +36,7 @@ public static class TclStageRamp
         return live;
     }
 
-    /// <summary>激活当步的预加力覆盖模板预应力（N/m，拉为正）。只改这份 plan 副本里的桁架。</summary>
+    /// <summary>激活当步的预加力覆盖模板预应力（N/m，拉为正）。只改这份 plan 副本里的非锚固段桁架（锚杆锚固段不施加初始张拉应力）。</summary>
     public static void ApplyStagePreload(TclStructElems.Plan plan, IReadOnlyDictionary<long, double> preload)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -46,8 +46,12 @@ public static class TclStageRamp
         foreach (var m in plan.Members)
         {
             if (!preload.ContainsKey(m.Id)) continue;
-            foreach (var tag in m.ElementTags) owner[tag] = m.Id;
-            foreach (var tag in m.BondElementTags) owner[tag] = m.Id;
+            var bond = m.BondElementTags.Count > 0 ? m.BondElementTags.ToHashSet() : null;
+            foreach (var tag in m.ElementTags)
+            {
+                if (bond != null && bond.Contains(tag)) continue;
+                owner[tag] = m.Id;
+            }
         }
         for (var i = 0; i < plan.Trusses.Count; i++)
         {

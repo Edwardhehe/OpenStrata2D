@@ -104,4 +104,28 @@ foreach e [getEleTags] {
 }
 close $ff
 puts FORCE_FILE_OK
+reactions
+set rx 0.0
+set ry 0.0
+set sx 0.0
+set sy 0.0
+set maxDef 0.0
+set _supports [dict create]
+foreach n [lsort -integer -unique [getFixedNodes]] {
+  foreach d [getFixedDOFs $n] {
+    if {$d ni {1 2}} continue
+    dict set _supports [list $n $d] 1
+    foreach slave [getConstrainedNodes $n] {
+      if {$d in [getConstrainedDOFs $slave $n $d]} {
+        dict set _supports [list $slave $d] 1
+      }
+    }
+  }
+}
+foreach nd [dict keys $_supports] {
+  lassign $nd n d
+  if {$d == 1} {set rx [expr {$rx + [nodeReaction $n 1]}]}
+  if {$d == 2} {set ry [expr {$ry + [nodeReaction $n 2]}]}
+}
+puts "SUPPORT_REACTIONS $rx $ry $sx $sy $maxDef"
 exit

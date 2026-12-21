@@ -333,7 +333,8 @@ public sealed class ProjectDbService
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,   -- pile | wall | strut | anchor | beam
             e REAL NOT NULL, d REAL, t REAL, a REAL, i REAL, spacing REAL NOT NULL DEFAULT 1,
             prestress REAL, element TEXT, k REAL, free_length REAL,
-            section_id INTEGER, material_id INTEGER, iface TEXT
+            section_id INTEGER, material_id INTEGER, iface TEXT, color_hex TEXT,
+            contact_mu REAL, contact_kn REAL, contact_kt REAL, contact_mu0_init INTEGER
         );
         CREATE TABLE IF NOT EXISTS struct_sections (
             id INTEGER PRIMARY KEY,
@@ -444,7 +445,7 @@ public sealed class ProjectDbService
         {
             var tplHasColor = TableCols(conn, "struct_templates").Contains("color_hex");
             c.CommandText = tplHasColor
-                ? "SELECT id,name,type,e,d,t,a,i,spacing,prestress,element,k,free_length,section_id,material_id,iface,color_hex FROM struct_templates ORDER BY id"
+                ? "SELECT id,name,type,e,d,t,a,i,spacing,prestress,element,k,free_length,section_id,material_id,iface,color_hex,contact_mu,contact_kn,contact_kt,contact_mu0_init FROM struct_templates ORDER BY id"
                 : "SELECT id,name,type,e,d,t,a,i,spacing,prestress,element,k,free_length,section_id,material_id,iface FROM struct_templates ORDER BY id";
             using var r = c.ExecuteReader();
             while (r.Read()) d.StructTemplates.Add(new StructTemplate { Id = r.GetInt64(0), Name = r.GetString(1), Type = r.GetString(2), E = r.GetDouble(3),
@@ -452,7 +453,11 @@ public sealed class ProjectDbService
                 Prestress = GetNullDouble(r, 9), Element = GetNullString(r, 10) ?? "truss", K = GetNullDouble(r, 11), FreeLength = GetNullDouble(r, 12),
                 SectionId = GetNullLong(r, 13), MaterialId = GetNullLong(r, 14),
                 Interface = r.FieldCount > 15 ? (GetNullString(r, 15) ?? "bonded") : "bonded",
-                ColorHex = tplHasColor && r.FieldCount > 16 ? GetNullString(r, 16) : null });
+                ColorHex = tplHasColor && r.FieldCount > 16 ? GetNullString(r, 16) : null,
+                ContactMu = tplHasColor && r.FieldCount > 17 ? GetNullDouble(r, 17) : null,
+                ContactKn = tplHasColor && r.FieldCount > 18 ? GetNullDouble(r, 18) : null,
+                ContactKt = tplHasColor && r.FieldCount > 19 ? GetNullDouble(r, 19) : null,
+                ContactIgnoreFrictionInit = tplHasColor && r.FieldCount > 20 && !r.IsDBNull(20) ? r.GetInt64(20) != 0 : null });
         }
         using (var c = conn.CreateCommand())
         {
@@ -619,6 +624,10 @@ public sealed class ProjectDbService
         if (tcols.Count > 0 && !tcols.Contains("material_id")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN material_id INTEGER");
         if (tcols.Count > 0 && !tcols.Contains("iface")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN iface TEXT");
         if (tcols.Count > 0 && !tcols.Contains("color_hex")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN color_hex TEXT");
+        if (tcols.Count > 0 && !tcols.Contains("contact_mu")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN contact_mu REAL");
+        if (tcols.Count > 0 && !tcols.Contains("contact_kn")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN contact_kn REAL");
+        if (tcols.Count > 0 && !tcols.Contains("contact_kt")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN contact_kt REAL");
+        if (tcols.Count > 0 && !tcols.Contains("contact_mu0_init")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN contact_mu0_init INTEGER");
     }
 
     private static HashSet<string> TableCols(SqliteConnection conn, string table)
@@ -1081,9 +1090,11 @@ public sealed class ProjectDbService
             Ins(conn, "INSERT INTO struct_sections(id,name,type,d,t,b,h,spacing,a,i,per_meter) VALUES($a,$b,$c,$d,$e,$f,$g,$h,$i,$j,$k)",
                 s.Id, s.Name, s.Type, s.D, s.T, s.B, s.H, s.Spacing, s.A, s.I, s.PerMeter ? 1 : 0);
         foreach (var t in d.StructTemplates)
-            Ins(conn, "INSERT INTO struct_templates(id,name,type,e,d,t,a,i,spacing,prestress,element,k,free_length,section_id,material_id,iface,color_hex) VALUES($a,$b,$c,$d,$e,$f,$g,$h,$i,$j,$k,$l,$m,$n,$o,$p,$q)",
+            Ins(conn, "INSERT INTO struct_templates(id,name,type,e,d,t,a,i,spacing,prestress,element,k,free_length,section_id,material_id,iface,color_hex,contact_mu,contact_kn,contact_kt,contact_mu0_init) VALUES($a,$b,$c,$d,$e,$f,$g,$h,$i,$j,$k,$l,$m,$n,$o,$p,$q,$r,$s,$t,$u)",
                 t.Id, t.Name, t.Type, t.E, t.D, t.T, t.A, t.I, t.Spacing, t.Prestress, t.Element, t.K, t.FreeLength, t.SectionId, t.MaterialId,
-                string.IsNullOrWhiteSpace(t.Interface) ? "bonded" : t.Interface, t.ColorHex);
+                string.IsNullOrWhiteSpace(t.Interface) ? "bonded" : t.Interface, t.ColorHex,
+                t.ContactMu, t.ContactKn, t.ContactKt,
+                t.ContactIgnoreFrictionInit is null ? null : (t.ContactIgnoreFrictionInit.Value ? 1 : 0));
         foreach (var m in d.StructMembers)
             Ins(conn, "INSERT INTO struct_members(id,name,template_id,grp,edges_json,bond_edges_json,chain_json,fix_start,fix_end) VALUES($a,$b,$c,$d,$e,$f,$g,$h,$i)",
                 m.Id, m.Name, m.TemplateId, m.Group, m.EdgesJson, m.BondEdgesJson, m.ChainJson, m.FixStart, m.FixEnd);
@@ -1105,6 +1116,7 @@ public sealed class ProjectDbService
     {
         using var conn = Open(d.DbPath);
         using var tx = conn.BeginTransaction();
+        EnsureGeo2DDatabase(conn, d.DbPath);
         Exec(conn, GeoSql);
         EnsureMeshTables(conn);
         Exec(conn, "DELETE FROM geo_mesh_map");
@@ -1225,15 +1237,18 @@ public sealed class ProjectDbService
             {
                 seg.GeoEdgeId = info.GeoId;
                 seg.Seq = info.Seq;
+                var chain = geoEdgeNodes[info.GeoId];
+                seg.N1 = chain[info.Seq];
+                seg.N2 = chain[info.Seq + 1];
             }
         }
     }
 
     /// <summary>
     /// 剖分完成后入库：读 msh（或用已读 MeshGeometryData）→ mesh_nodes/elements/edge_segs + geo_mesh_map。
-    /// 网格三表不进 Undo；仅写库与刷新 Project.MeshMap。
+    /// 映射和网格三表在同一事务中替换，提交后才发布内存映射。
     /// </summary>
-    /// <returns>写入的网格表行数摘要（节点/单元/边段）；无 msh 可读时返回 null。</returns>
+    /// <returns>写入的网格表行数摘要（节点/单元/边段）；无 msh 文件时返回 null。</returns>
     public (int Nodes, int Elements, int EdgeSegs, int MeshMapRows)? ImportMeshAfterMeshing(
         ProjectData project, string mshPath, MeshGeometryData? preloaded = null)
     {
@@ -1247,19 +1262,20 @@ public sealed class ProjectDbService
         {
             throw new InvalidDataException("网格文件无法读取：" + mshPath + "（" + ex.Message + "）", ex);
         }
-        if (mesh.NodeCount == 0) return null;
+        ValidateImportedMesh(mesh);
 
         var raw = GmshMeshReader.ReadEntityMapRaw(mshPath);
+        var map = new List<GeoMeshMap>();
         if (raw != null)
         {
-            project.MeshMap.Clear();
             foreach (var (key, dim) in new[] { ("points", 0), ("edges", 1), ("regions", 2) })
             {
                 if (!raw.TryGetValue(key, out var dict)) continue;
                 foreach (var kv in dict)
                 {
-                    if (!long.TryParse(kv.Key, out var geoId)) continue;
-                    project.MeshMap.Add(new GeoMeshMap
+                    if (!long.TryParse(kv.Key, out var geoId) || kv.Value.Any(n => !mesh.Nodes.ContainsKey(n)))
+                        throw new InvalidDataException($"网格映射 {key}/{kv.Key} 与当前网格不一致。");
+                    map.Add(new GeoMeshMap
                     {
                         Dim = dim,
                         GeoId = geoId,
@@ -1268,8 +1284,7 @@ public sealed class ProjectDbService
                     });
                 }
             }
-            MeshControlService.BuildGroupMap(project);
-            SaveMeshMap(project);
+            MeshControlService.BuildGroupMap(project, map);
         }
 
         var groups = project.Regions.ToDictionary(r => r.Id, r => r.MeshGroup);
@@ -1282,10 +1297,39 @@ public sealed class ProjectDbService
                     edgeNodes[eid] = kv.Value;
             AssignEdgeSegGeoIds(tables, edgeNodes);
         }
-        SaveMeshTables(project.DbPath, tables);
-        return (tables.Nodes.Count, tables.Elements.Count, tables.EdgeSegs.Count, project.MeshMap.Count);
+        using var conn = Open(project.DbPath);
+        using var tx = conn.BeginTransaction();
+        EnsureGeo2DDatabase(conn, project.DbPath);
+        Exec(conn, GeoSql);
+        EnsureMeshTables(conn);
+        Exec(conn, "DELETE FROM geo_mesh_map");
+        SaveMeshMapRows(conn, map);
+        WriteMeshTables(conn, tables);
+        tx.Commit();
+        project.MeshMap = map;
+        return (tables.Nodes.Count, tables.Elements.Count, tables.EdgeSegs.Count, map.Count);
     }
 
+    /// <summary>导入失败时保留旧网格，避免写入断开的单元、缺失的节点或无效坐标。</summary>
+    private static void ValidateImportedMesh(MeshGeometryData mesh)
+    {
+        if (mesh.NodeCount == 0 || mesh.ElementCount == 0)
+            throw new InvalidDataException("剖分未产生有效的二维单元。");
+        foreach (var (id, p) in mesh.Nodes)
+            if (!double.IsFinite(p.X) || !double.IsFinite(p.Y))
+                throw new InvalidDataException($"网格节点 {id} 的坐标无效。");
+        for (var i = 0; i < mesh.Elements.Count; i++)
+        {
+            var (a, b, c, d) = mesh.Elements[i];
+            if (!mesh.Nodes.ContainsKey(a) || !mesh.Nodes.ContainsKey(b) || !mesh.Nodes.ContainsKey(c)
+                || a == b || b == c || a == c
+                || (d is int n && (!mesh.Nodes.ContainsKey(n) || n == a || n == b || n == c)))
+                throw new InvalidDataException($"网格单元 {i + 1} 引用了缺失或重复的节点。");
+        }
+        foreach (var (a, b) in mesh.Edges)
+            if (a == b || !mesh.Nodes.ContainsKey(a) || !mesh.Nodes.ContainsKey(b))
+                throw new InvalidDataException($"网格边段 {a}–{b} 引用了缺失或重复的节点。");
+    }
 
     private static MeshTablesData ReadMeshTables(SqliteConnection conn)
     {

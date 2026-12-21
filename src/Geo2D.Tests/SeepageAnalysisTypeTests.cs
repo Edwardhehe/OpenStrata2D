@@ -98,8 +98,7 @@ public class SeepageAnalysisTypeTests
         var res = Path.Combine(vm.Project!.ProjectPath, "results");
         Directory.CreateDirectory(res);
         File.WriteAllText(Path.Combine(res, "result.json"), JsonSerializer.Serialize(result));
-        var mi = typeof(MainViewModel).GetMethod("ReadResult", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        mi.Invoke(vm, null);
+        vm.ReadResult(vm.Project!);
         return vm.ResultText;
     }
 

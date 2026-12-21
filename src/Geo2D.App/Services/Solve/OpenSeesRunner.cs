@@ -66,7 +66,19 @@ public sealed class OpenSeesRunner
         public string Output { get; init; } = "";
         public string ExePath { get; init; } = "";
         public string TclPath { get; init; } = "";
-        public bool Ok => ExitCode == 0 && Output.Contains("ANALYZE_RC=0", StringComparison.Ordinal);
+        public bool Ok => ExitCode == 0 && HasMarker("ANALYZE_RC=0");
+
+        /// <summary>成功标记独占一行，不能让阶段名称或错误消息中的同名文字通过校验。</summary>
+        public bool HasMarker(string marker)
+        {
+            using var lines = new StringReader(Output);
+            while (lines.ReadLine() is { } line)
+            {
+                if (marker.EndsWith('=') ? line.StartsWith(marker, StringComparison.Ordinal) : line == marker)
+                    return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>
@@ -160,11 +172,15 @@ public sealed class OpenSeesRunner
         void Append(string? line)
         {
             if (line == null) return;
-            sb.AppendLine(line);
-            onLine?.Invoke(line);
+            lock (sb)
+            {
+                sb.AppendLine(line);
+                onLine?.Invoke(line);
+            }
         }
         proc.OutputDataReceived += (_, e) => Append(e.Data);
         proc.ErrorDataReceived += (_, e) => Append(e.Data);
+        ct.ThrowIfCancellationRequested();
         proc.Start();
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
@@ -173,10 +189,22 @@ public sealed class OpenSeesRunner
         {
             try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
         });
-        await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            try { await proc.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false); }
+            catch (TimeoutException) { }
+            throw;
+        }
+        ct.ThrowIfCancellationRequested();
 
         var output = sb.ToString();
-        var missing = markers.Where(m => !output.Contains(m, StringComparison.Ordinal)).ToList();
+        var result = new RunResult { ExitCode = proc.ExitCode, Output = output, ExePath = exe, TclPath = tclPath };
+        var missing = markers.Where(m => !result.HasMarker(m)).ToList();
         if (missing.Count > 0)
         {
             var hint = proc.ExitCode == unchecked((int)0xC0000139) && string.IsNullOrWhiteSpace(output)
@@ -187,13 +215,7 @@ public sealed class OpenSeesRunner
                 (output.Length > 2000 ? output[^2000..] : output));
         }
 
-        return new RunResult
-        {
-            ExitCode = proc.ExitCode,
-            Output = output,
-            ExePath = exe,
-            TclPath = tclPath,
-        };
+        return result;
     }
 
     /// <summary>

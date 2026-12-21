@@ -33,6 +33,8 @@ public sealed partial class StageToolViewModel : ToolViewModel
     public ObservableCollection<StageItemModel> DeactivateItems { get; } = new();
     public ObservableCollection<StageTarget> TargetChoices { get; } = new();
     public ObservableCollection<StageTarget> DragTargets { get; } = new();
+    /// <summary>接触模板只读清单。这是模板定义，不是本阶段是否还连着，也不能拖进激活/钝化。</summary>
+    public ObservableCollection<string> ContactLines { get; } = new();
     public ObservableCollection<StageTarget> UngroupedItems { get; } = new();
 
     public IReadOnlyList<ChoiceItem> KindChoices => StageService.Kinds
@@ -260,6 +262,15 @@ public sealed partial class StageToolViewModel : ToolViewModel
             else if (t.Kind is "load" or "case") DragTargetsLoad.Add(t);
             else DragTargetsMesh.Add(t);
         }
+        ContactLines.Clear();
+        foreach (var tpl in Main.Project.StructTemplates)
+        {
+            if (!StructInterface.TryCanonical(tpl.Interface, out var canon, out _) || canon != StructInterface.Contact)
+                continue;
+            var mu = StructInterface.MuOf(tpl).ToString("G4", CultureInfo.InvariantCulture);
+            var fr = StructInterface.IgnoreFrictionOf(tpl) ? Loc.Get("Stage.Cat.Contact.FrictionOff") : "";
+            ContactLines.Add(Loc.Get("Stage.Cat.Contact.Item", tpl.Name, mu, fr).TrimEnd());
+        }
     }
 
     private void RefreshUngrouped()
@@ -432,7 +443,8 @@ public sealed partial class StageToolViewModel : ToolViewModel
         }
         if (NewKind.Key == "struct" && !string.IsNullOrWhiteSpace(NewValueText))
         {
-            if (!double.TryParse(NewValueText.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var kn)) { Message = Loc.Get("Stage.BadPre"); return; }
+            if (!double.TryParse(NewValueText.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var kn)
+                || !double.IsFinite(kn * 1e3)) { Message = Loc.Get("Stage.BadPre"); return; }
             v = kn * 1e3;
         }
         AddItem(NewTarget, NewActivate, v);
@@ -445,7 +457,8 @@ public sealed partial class StageToolViewModel : ToolViewModel
         var s = (level ?? "").Trim();
         if (s.Length > 0 && !s.Equals("none", StringComparison.OrdinalIgnoreCase) && s != "无")
         {
-            if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var y)) return (null, null, Loc.Get("Stage.BadWater"));
+            if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var y) || !double.IsFinite(y))
+                return (null, null, Loc.Get("Stage.BadWater"));
             lv = y;
         }
         string? ln = null;

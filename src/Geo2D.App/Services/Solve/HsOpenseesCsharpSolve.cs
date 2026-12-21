@@ -104,7 +104,7 @@ public static class HsOpenseesCsharpSolve
                 $"OpenSees HS 静力求解失败（exit={run.ExitCode}）{LogTag}。请查看上方日志。");
 
         var dispPath = Path.Combine(resultsDir, TclHsStaticWriter.DispOutName);
-        WriteResultFiles(project, mesh, input, dispPath, resultsDir, log);
+        WriteResultFiles(project, mesh, input, dispPath, resultsDir, log, run.Output);
     }
 
     public static void WriteResultFiles(
@@ -113,7 +113,8 @@ public static class HsOpenseesCsharpSolve
         TclHsStaticWriter.Input input,
         string dispPath,
         string resultsDir,
-        Action<string>? log = null)
+        Action<string>? log = null,
+        string? solverOutput = null)
     {
         if (!File.Exists(dispPath))
             throw new FileNotFoundException("缺少位移结果文件: " + dispPath, dispPath);
@@ -155,13 +156,9 @@ public static class HsOpenseesCsharpSolve
             ["vtu"] = vtu,
             ["applied_Fx"] = appliedFx,
             ["applied_Fy"] = appliedFy,
-            ["reaction_Rx"] = 0.0,
-            ["reaction_Ry"] = 0.0,
-            ["spring_Rx"] = 0.0,
-            ["spring_Ry"] = 0.0,
-            ["spring_max_def_m"] = 0.0,
             ["k0_ic"] = input.K0Ic,
         };
+        TclReactions.AddTo(res, solverOutput, input.Springs.Count > 0);
         File.WriteAllText(Path.Combine(resultsDir, "result.json"),
             PostJsonHelpers.ToText(res, indented: true), Encoding.UTF8);
 
@@ -202,6 +199,7 @@ public static class HsOpenseesCsharpSolve
                     ["disp"] = dispObj,
                     ["gp"] = gp,
                     ["structs"] = structs,
+                    ["contacts"] = ContactPost.ToJson(Path.Combine(resultsDir, "contact.out"), input.Contact),
                 }
             },
             ["solver"] = "csharp-tcl-hs",

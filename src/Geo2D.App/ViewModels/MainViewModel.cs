@@ -152,7 +152,7 @@ public partial class MainViewModel : ObservableObject
 
     // ---- 静态选项（供 XAML ComboBox）
     public static IReadOnlyList<string> MaterialTypes { get; } = new[] { "ElasticIsotropic", "MohrCoulomb", "HardeningSoil" };
-    public static IReadOnlyList<string> InterfaceTypes { get; } = new[] { "bonded", "spring" };
+    public static IReadOnlyList<string> InterfaceTypes { get; } = new[] { "bonded", "spring", "contact" };
     public static IReadOnlyList<string> Edges { get; } = new[] { "bottom", "top", "left", "right" };
     public static IReadOnlyList<string> GeomTypes { get; } = new[] { "rectangle", "polygon", "loops" };
     public static IReadOnlyList<string> ElementTypes { get; } = new[] { "quad", "tri", "mix" };
@@ -242,6 +242,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _resultText = "";
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(MeshCommand), nameof(SolveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenProjectCommand), nameof(OpenProjectFolderCommand), nameof(OpenRecentCommand), nameof(OpenExampleCommand))]
+    [NotifyCanExecuteChangedFor(nameof(NewProjectCommand), nameof(NewRectGravityProjectCommand), nameof(SaveProjectCommand), nameof(ExitCommand))]
     private bool _isBusy;
 
     /// <summary>主工具条工作步：0 几何 / 1 网格 / 2 边界 / 3 分析 / 4 结果 / 5 工具。</summary>
@@ -520,7 +522,9 @@ public partial class MainViewModel : ObservableObject
     }
 
     // ================================================== 文件
-    [RelayCommand]
+    private bool CanManageProject() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanManageProject))]
     private void OpenProject()
     {
         if (!ConfirmClose()) return;
@@ -528,7 +532,7 @@ public partial class MainViewModel : ObservableObject
         if (dlg.ShowDialog() == true) Guard(() => LoadFromPath(dlg.FileName));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanManageProject))]
     private void OpenRecent(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
@@ -536,7 +540,7 @@ public partial class MainViewModel : ObservableObject
         Guard(() => LoadFromPath(path));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanManageProject))]
     private void OpenExample(string? folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return;
@@ -595,7 +599,7 @@ public partial class MainViewModel : ObservableObject
             ExampleItems.Add(new ExampleItem(name, folder));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanManageProject))]
     private void OpenProjectFolder()
     {
         if (!ConfirmClose()) return;
@@ -603,7 +607,7 @@ public partial class MainViewModel : ObservableObject
         if (dlg.ShowDialog() == true) Guard(() => LoadFromPath(dlg.FolderName));
     }
 
-[RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanManageProject))]
     private void NewProject()
     {
         if (!ConfirmClose()) return;
@@ -628,17 +632,18 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanManageProject))]
     private void NewRectGravityProject()
     {
+        if (!ConfirmClose()) return;
         var folder = AskNewFolder("RectGravity");
         if (folder != null) Guard(() => CreateRectGravityProject(folder));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanManageProject))]
     private void SaveProject()
     {
-        if (Project == null) return;
+        if (Project == null || IsBusy) return;
         Guard(() =>
         {
             CommitProject();
@@ -646,7 +651,7 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanManageProject))]
     private void Exit()
     {
         if (!ConfirmClose()) return;
@@ -690,6 +695,7 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     public bool ConfirmClose()
     {
+        if (IsBusy) return false;
         if (_closeConfirmed) return true;
         if (Project == null || !HasUnsavedChanges()) return true;
         var msg = Loc.Get("Dlg.UnsavedChanges");
@@ -2534,7 +2540,19 @@ public partial class MainViewModel : ObservableObject
     private bool CanRun() => IsModelEditable;
 
     [RelayCommand(CanExecute = nameof(CanRun))]
-    public async Task MeshAsync() => await RunScriptAsync(meshOnly: true);
+    public async Task MeshAsync() => await MeshProjectAsync();
+
+    /// <summary>剖分并将网格写入工程库，只有两步都完成才可继续求解。</summary>
+    internal Task<bool> MeshProjectAsync() => RunScriptAsync(meshOnly: true);
+
+    /// <summary>命令行及绘图脚本共用。前置步骤失败或取消时，不读取上次网格或上次结果。</summary>
+    internal async Task RunRequestedAnalysisAsync(bool mesh, bool solve)
+    {
+        if (mesh && !await MeshProjectAsync())
+            throw new InvalidOperationException(Loc.Get("Err.MeshFailed"));
+        if (solve && !await SolveProjectAsync())
+            throw new InvalidOperationException(Loc.Get("Err.SolveFailed"));
+    }
 
     [RelayCommand(CanExecute = nameof(CanRun))]
     public async Task SolveAsync() => await SolveProjectAsync();
@@ -2593,9 +2611,9 @@ public partial class MainViewModel : ObservableObject
         // 快照选中面；GenerateMeshOnly 前仍保留，写出脚本时 ScriptGenerator 再 ∪ 已剖分面
         var meshSelSnapshot = Project.MeshRegionFilter?.ToList();
 
-        if (!Headless) ShowSolveProgress?.Invoke();
         try
         {
+            if (!Headless) ShowSolveProgress?.Invoke();
             // 尊重分析窗「求解类型」：有施工阶段数据时仍允许静力等，勿自动改成 staged。
             Project.MeshRegionFilter = meshSelSnapshot;
             _db.Save(Project);
@@ -2605,7 +2623,10 @@ public partial class MainViewModel : ObservableObject
             if (!meshOnly)
                 RemovedDruckerPrager.ThrowIfPresent(Project);
             if (!meshOnly)
+            {
                 ClearStaleSolveResults(Project.ProjectPath);
+                ClearPostIfResultMissing();
+            }
             // 非 --all：按 SolveTarget 过滤/缩放荷载与 disp 约束，再交给各 C# 求解器。
             var solveProject = Project;
             if (!meshOnly && !SolveAllCases)
@@ -2821,13 +2842,14 @@ public partial class MainViewModel : ObservableObject
                     + "已禁止回落胖脚本；请检查分析模式与材料类型，或扩展对应 *CsharpSolve。");
             }
 
-            var msh = Path.Combine(Project.ProjectPath, "mesh", "model.msh");
-            if (File.Exists(msh))
+            ct.ThrowIfCancellationRequested();
+            if (meshOnly)
             {
-                _mesh = _meshReader.Read(msh);
-                Project.LoadedMeshPath = msh;
-                ImportMeshMap(msh);
-                _mesh = DisplayMesh(Project) ?? _mesh;
+                var msh = Path.Combine(Project.ProjectPath, "mesh", "model.msh");
+                if (!File.Exists(msh)) throw new InvalidDataException(Loc.Get("Err.MeshImport", msh));
+                var generated = _meshReader.Read(msh);
+                ImportMeshMap(msh, generated);
+                _mesh = DisplayMesh(Project) ?? generated;
                 Project.LoadedMeshPath = _mesh.SourcePath ?? msh;
                 CheckQuality();
             }
@@ -2838,8 +2860,9 @@ public partial class MainViewModel : ObservableObject
                 var resultPath = Path.Combine(Project.ProjectPath, "results", "result.json");
                 if (!File.Exists(resultPath))
                     throw new InvalidOperationException(Loc.Get("Err.NoResultFile"));
-                ReadResult();
                 LoadPostResults();
+                if (Post.Current == null) throw new InvalidDataException(Loc.Get("Post.NoResult"));
+                ReadResult(solveProject);
                 RebuildTree(Project, _mesh);
                 EnterResultsLocked(activatePost: true);
             }
@@ -2889,6 +2912,7 @@ public partial class MainViewModel : ObservableObject
         if (Project == null) return;
         var resultPath = Path.Combine(Project.ProjectPath, "results", "result.json");
         if (File.Exists(resultPath)) return;
+        ResultText = "";
         Post.ClearLoaded();
         Post.Active = false;
         IsResultsLocked = false;
@@ -2904,17 +2928,10 @@ public partial class MainViewModel : ObservableObject
     private static void ClearStaleSolveResults(string projectPath)
     {
         var dir = Path.Combine(projectPath, "results");
-        foreach (var name in new[] { "result.json", "post.json" })
+        foreach (var name in new[] { "result.json", "post.json", "cases.json" })
         {
             var path = Path.Combine(dir, name);
-            try
-            {
-                if (File.Exists(path)) File.Delete(path);
-            }
-            catch
-            {
-                // 文件被占用时留给求解器覆盖；成功路径仍会检查 result.json 是否更新。
-            }
+            if (File.Exists(path)) File.Delete(path);
         }
         try
         {
@@ -2933,27 +2950,11 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>剖分后入库：geo_mesh_map + mesh_nodes/elements/edge_segs（网格三表不进 Undo）。</summary>
-    private void ImportMeshMap(string msh)
+    private void ImportMeshMap(string msh, MeshGeometryData generated)
     {
         if (Project == null) return;
-        (int Nodes, int Elements, int EdgeSegs, int MeshMapRows)? summary;
-        try
-        {
-            summary = _db.ImportMeshAfterMeshing(Project, msh, _mesh);
-        }
-        catch (InvalidDataException ex)
-        {
-            AppendLog("[map] " + ex.Message);
-            NotifyFeTargetCommandsCanExecute();
-            return;
-        }
-        NotifyFeTargetCommandsCanExecute();
-        if (summary is null)
-        {
-            AppendLog("[map] 未能写入网格表（msh 不可读或无节点）");
-            return;
-        }
-        var (nNodes, nElems, nSegs, nMap) = summary.Value;
+        var (nNodes, nElems, nSegs, nMap) = _db.ImportMeshAfterMeshing(Project, msh, generated)
+            ?? throw new InvalidDataException(Loc.Get("Err.MeshImport", msh));
         var raw = GmshMeshReader.ReadEntityMapRaw(msh);
         if (raw != null)
         {
@@ -2965,7 +2966,23 @@ public partial class MainViewModel : ObservableObject
             AppendLog($"[map] 无 entity_map，已写入 FE 节点 {nNodes}、单元 {nElems}、边段 {nSegs}");
     }
 
-    private void ReadResult()
+    private static double? ResultNumber(JsonElement root, string key) =>
+        root.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number &&
+        v.TryGetDouble(out var value) && double.IsFinite(value) ? value : null;
+
+    /// <summary>仅显示实际求得的支座反力，弹簧分项已包含在总反力中。</summary>
+    private static string ReactionSummary(JsonElement root, bool staged)
+    {
+        if (ResultNumber(root, "reaction_Rx") is not double rx || ResultNumber(root, "reaction_Ry") is not double ry)
+            return "";
+        var summary = "\n" + Loc.Get(staged ? "Result.LastReactions" : "Result.Reactions", rx, ry);
+        if (ResultNumber(root, "spring_Rx") is double sx && ResultNumber(root, "spring_Ry") is double sy &&
+            ResultNumber(root, "spring_max_def_m") is double deformation)
+            summary += "\n" + Loc.Get("Result.Springs", sx, sy, deformation * 1000);
+        return summary;
+    }
+
+    internal void ReadResult(ProjectData solved)
     {
         var path = Path.Combine(Project!.ProjectPath, "results", "result.json");
         if (!File.Exists(path)) return;
@@ -2978,19 +2995,18 @@ public partial class MainViewModel : ObservableObject
             if (an.GetString() == "eigen") { ReadEigenResult(doc.RootElement); return; }
         }
         var uy = doc.RootElement.GetProperty("uy_surface_mm").GetDouble();
-        var txt = $"地表竖向位移 uy = {uy:F4} mm\n节点 {doc.RootElement.GetProperty("nnode")} / 单元 {doc.RootElement.GetProperty("nelem")}\nVTU: {doc.RootElement.GetProperty("vtu").GetString()}";
         var root = doc.RootElement;
-        if (root.TryGetProperty("applied_Fx", out var afx))
-        {
-            double Fy(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
-            txt += $"\n目标 {root.GetProperty("target").GetString()}：外荷载 ΣF = ({afx.GetDouble():F1}, {Fy("applied_Fy"):F1}) N/m；" +
-                   $"总反力 ΣR = ({Fy("reaction_Rx"):F1}, {Fy("reaction_Ry"):F1})";
-            if (root.TryGetProperty("spring_Rx", out _))
-                txt += $"；弹簧反力 ({Fy("spring_Rx"):F1}, {Fy("spring_Ry"):F1})，弹簧最大变形 {Fy("spring_max_def_m") * 1000:F4} mm";
-        }
-        var th = TheoryService.SurfaceSettlementMm(Project);
+        var txt = Loc.Get("Result.SurfaceUy", uy) + "\n" +
+                  Loc.Get("Result.MeshSize", root.GetProperty("nnode"), root.GetProperty("nelem"));
+        if (root.TryGetProperty("vtu", out var vtu) && vtu.ValueKind == JsonValueKind.String && File.Exists(vtu.GetString()))
+            txt += $"\nVTU: {vtu.GetString()}";
+        if (ResultNumber(root, "applied_Fx") is double fx && ResultNumber(root, "applied_Fy") is double fy)
+            txt += "\n" + Loc.Get("Result.Applied", root.GetProperty("target").GetString() ?? "", fx, fy);
+        txt += ReactionSummary(root, staged: false);
+        var th = SolveAllCases ? null : TheoryService.SurfaceSettlementMm(solved);
         if (th is double t)
-            txt += $"\n理论（一维侧限{(Project.Regions.Count > 1 ? "，分层" : "")}）沉降 = {t:F4} mm\n相对误差 = {Math.Abs((Math.Abs(uy) - t) / t) * 100:F3} %";
+            txt += "\n" + Loc.Get(solved.Regions.Count > 1 ? "Result.Layered" : "Result.Confined", t)
+                + "\n" + Loc.Get("Result.RelativeError", Math.Abs((uy + t) / t) * 100);
         ResultText = txt;
         AppendLog("[result] " + txt.Replace("\n", " | "));
         StatusText = Loc.Get("Status.Solved", uy);
@@ -3080,7 +3096,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     // ================================================== 内部
-    private void LoadFromPath(string path) => ApplyProject(_db.Load(path));
+    internal void LoadFromPath(string path) => ApplyProject(_db.Load(path));
 
     /// <summary>同一工程目录只允许一个进程编辑。再次打开当前工程则沿用已持有的锁。</summary>
     private void HoldProjectLock(string projectDir)
@@ -3158,7 +3174,7 @@ public partial class MainViewModel : ObservableObject
         MeshSettings = data.MeshSettings[0];
         ResultText = "";
         WindowTitle = MakeWindowTitle(Path.GetFileName(data.ProjectPath.TrimEnd('\\', '/')));
-        if (!_untitled) RecentStore.Remember(data.DbPath);
+        if (!_untitled && !Headless) RecentStore.Remember(data.DbPath);
         RefreshRecentMenus();
         ResetDrawing();
         if (_post != null) { _post.Active = false; LoadPostResults(); }
@@ -4613,7 +4629,31 @@ private void RefreshScene(bool fit = true)
                 case "case.name" when node is LoadCaseModel cs:
                     cs.Name = text.Trim(); break;
                 case "tpl.iface" when node is StructTemplate st:
-                    st.Interface = text.Trim().ToLowerInvariant() is "spring" or "py" ? "spring" : "bonded";
+                {
+                    if (!StructInterface.TryCanonical(text, out var canon, out var err))
+                        throw new InvalidOperationException(err);
+                    if (canon == StructInterface.Contact && !StructInterface.IsContactBeamType(st))
+                        throw new InvalidOperationException(Loc.Get("Contact.Err.NotBeam"));
+                    st.Interface = canon;
+                    break;
+                }
+                case "tpl.mu" when node is StructTemplate st:
+                    if (!NumericText.TryParse(text, out var mu) || mu < 0)
+                        throw new FormatException(Loc.Get(mu < 0 ? "Contact.Err.MuNeg" : "Contact.Err.MuNum"));
+                    st.ContactMu = mu;
+                    break;
+                case "tpl.kn" when node is StructTemplate st:
+                    if (!SiUnit.TryKnPerM3(text, out var kn) || kn is null or <= 0)
+                        throw new FormatException(Loc.Get("Contact.Err.KPos"));
+                    st.ContactKn = kn;
+                    break;
+                case "tpl.kt" when node is StructTemplate st:
+                    if (!SiUnit.TryKnPerM3(text, out var kt) || kt is null or <= 0)
+                        throw new FormatException(Loc.Get("Contact.Err.KPos"));
+                    st.ContactKt = kt;
+                    break;
+                case "tpl.mu0" when node is StructTemplate st:
+                    st.ContactIgnoreFrictionInit = text.Trim() is not ("0" or "false" or "否");
                     break;
                 default: return;
             }
@@ -4658,6 +4698,8 @@ private void RefreshScene(bool fit = true)
         Properties.Clear();
         void P(string n, object? v) => Properties.Add(new PropertyItemViewModel(n, v?.ToString()));
         void Pe(string key, string n, object? v) => Properties.Add(new PropertyItemViewModel(key, n, v?.ToString(), ApplyProperty));
+        void PeChoice(string key, string n, string? v, IReadOnlyList<PropChoice> choices) =>
+            Properties.Add(new PropertyItemViewModel(key, n, v, choices, ApplyProperty));
         switch (node?.Payload)
         {
             case null when Project != null:
@@ -4735,7 +4777,12 @@ private void RefreshScene(bool fit = true)
                     P("E (Pa)", q.E); P(Loc.Get("Prop.APerM"), q.A.ToString("G6")); if (q.Element == "beam") P(Loc.Get("Prop.IPerM"), q.I.ToString("G6"));
                     if (q.Element == "spring") P(Loc.Get("Prop.KPerM"), q.K.ToString("G6"));
                     P(Loc.Get("Prop.Prestress"), q.Prestress.ToString("G6"));
-                    var bonded = string.Equals(t.Interface, "spring", StringComparison.OrdinalIgnoreCase) ? Loc.Get("Prop.SharedSpring") : (q.Shared ? Loc.Get("Prop.SharedYes") : (t.Type == "anchor" ? Loc.Get("Prop.SharedAnchor") : Loc.Get("Prop.SharedNo")));
+                    var iface = StructInterface.TryCanonical(t.Interface, out var canon, out _) ? canon : t.Interface;
+                    var bonded = iface == StructInterface.Contact
+                        ? Loc.Get("Prop.SharedContact")
+                        : iface == StructInterface.Spring
+                            ? Loc.Get("Prop.SharedSpring")
+                            : (q.Shared ? Loc.Get("Prop.SharedYes") : (t.Type == "anchor" ? Loc.Get("Prop.SharedAnchor") : Loc.Get("Prop.SharedNo")));
                     P(Loc.Get("Prop.Shared"), bonded);
                 }
                 P(t?.Type == "anchor" ? Loc.Get("Prop.FreeEdges") : Loc.Get("Prop.Edge"), sm.EdgesJson); if (t?.Type == "anchor") P(Loc.Get("Prop.BondEdges"), sm.BondEdgesJson);
@@ -4756,7 +4803,19 @@ private void RefreshScene(bool fit = true)
                 P(Loc.Get("Prop.Id"), st.Id); P(Loc.Get("Prop.Name"), st.Name); P(Loc.Get("Prop.Type"), StructService.TypeLabel(st.Type));
                 P(Loc.Get("Prop.Section"), secN?.Name ?? "-"); P(Loc.Get("Prop.Material"), matN == null ? "-" : $"{matN.Name} E={matN.E:G6} ν={matN.Nu} ρ={matN.Rho}");
                 P(Loc.Get("Prop.Spacing"), st.Spacing); P(Loc.Get("Prop.PreN"), st.Prestress); P(Loc.Get("Prop.Elem"), st.Element); P(Loc.Get("Prop.K"), st.K); P(Loc.Get("Prop.FreeLen"), st.FreeLength);
-                Pe("tpl.iface", Loc.Get("Prop.Interface"), st.Interface);
+                PeChoice("tpl.iface", Loc.Get("Prop.Interface"), st.Interface, new PropChoice[]
+                {
+                    new(StructInterface.Bonded, Loc.Get("LineProp.Iface.Bonded")),
+                    new(StructInterface.Spring, Loc.Get("LineProp.Iface.Spring")),
+                    new(StructInterface.Contact, Loc.Get("LineProp.Iface.Contact")),
+                });
+                if (string.Equals(st.Interface, StructInterface.Contact, StringComparison.OrdinalIgnoreCase))
+                {
+                    Pe("tpl.mu", Loc.Get("LineProp.ContactMu"), (st.ContactMu ?? ContactIds.MuDefault).ToString("G6", CultureInfo.InvariantCulture));
+                    Pe("tpl.kn", Loc.Get("LineProp.ContactKn"), SiUnit.ToKnPerM3(st.ContactKn ?? ContactIds.KnDefault));
+                    Pe("tpl.kt", Loc.Get("LineProp.ContactKt"), SiUnit.ToKnPerM3(st.ContactKt ?? ContactIds.KtDefault));
+                    Pe("tpl.mu0", Loc.Get("LineProp.IgnoreFriction"), (st.ContactIgnoreFrictionInit ?? true) ? "1" : "0");
+                }
                 try { var q2 = StructService.Equivalent(Project, st); P(Loc.Get("Prop.AIPerM"), $"{q2.A:G5} / {q2.I:G5}"); P("E", q2.E); } catch (Exception ex) { P(Loc.Get("Prop.Error"), ex.Message); }
                 break;
             }

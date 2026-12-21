@@ -10,16 +10,9 @@ public static class StageSetService
     public static IEnumerable<StageModel> StagesOfSet(ProjectData p, long setId) =>
         StageService.Ordered(p.Stages.Where(s => s.StageSetId == setId));
 
-    /// <summary>求解用阶段：有 SelectedStageSetId 则仅该组，否则全部。</summary>
-    public static IEnumerable<StageModel> ActiveStages(ProjectData p)
-    {
-        if (p.SelectedStageSetId is long sid)
-        {
-            var ofSet = StagesOfSet(p, sid).ToList();
-            if (ofSet.Count > 0) return ofSet;
-        }
-        return StageService.Ordered(p.Stages);
-    }
+    /// <summary>已指定阶段组时只取该组，空组不能混入其他组的施工序列。</summary>
+    public static IEnumerable<StageModel> ActiveStages(ProjectData p) =>
+        p.SelectedStageSetId is long sid ? StagesOfSet(p, sid) : StageService.Ordered(p.Stages);
 
     public static StageSetModel? FindSet(ProjectData p, long? id) =>
         id is long x ? p.StageSets.FirstOrDefault(s => s.Id == x) : null;

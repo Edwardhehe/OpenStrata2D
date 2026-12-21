@@ -61,6 +61,9 @@ public sealed class TclEigenModalWriter
         ArgumentNullException.ThrowIfNull(mesh);
         RemovedDruckerPrager.ThrowIfPresent(project);
         SoilMaterialMix.ThrowIfMultipleNonlinear(project);
+        ContactGuard.ThrowIfUnknown(project);
+        if (ContactGuard.HasContactMember(project))
+            throw new InvalidOperationException(Loc.Get("Contact.Err.Eigen"));
         TclMesh.RequireNonEmpty(mesh, "做特征/模态 Tcl。");
 
         var mats = project.Materials.ToDictionary(m => m.Id);

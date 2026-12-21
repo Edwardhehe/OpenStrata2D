@@ -288,8 +288,8 @@ public class TclStagedWriterTests
             // 自重落在单元体力上：SSPquad ... thick b1 b2，b2 = −ρg = −1800×9.81。
             Assert.Contains("-17658", tcl);
             Assert.Contains("nDMaterial ElasticIsotropic", tcl);
-            Assert.Contains("nDMaterial InitialStateAnalysisWrapper", tcl);
-            Assert.Contains("ISA_WRAP", tcl);
+            Assert.DoesNotContain("InitialStateAnalysis", tcl);
+            Assert.Contains("GRAVITY_DISP_BASELINE", tcl);
             Assert.Contains("analysis Static", tcl);
             Assert.DoesNotContain("HardeningSoil", tcl, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("openseespy", tcl, StringComparison.OrdinalIgnoreCase);

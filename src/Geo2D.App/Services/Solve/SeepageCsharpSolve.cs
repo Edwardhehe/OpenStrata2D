@@ -91,7 +91,7 @@ public static class SeepageCsharpSolve
         if (!File.Exists(headPath))
             throw new FileNotFoundException("缺少水头结果文件: " + headPath, headPath);
 
-        var hmap = ParseHead(headPath);
+        var hmap = ParseHead(headPath, input.Points.Keys);
         if (hmap.Count == 0)
             throw new InvalidOperationException("水头结果为空: " + headPath);
 
@@ -230,7 +230,7 @@ public static class SeepageCsharpSolve
     }
 
     /// <summary>解析 seepage_head.out：每行 <c>tag head</c>。</summary>
-    public static Dictionary<int, double> ParseHead(string path)
+    public static Dictionary<int, double> ParseHead(string path, IEnumerable<int>? expectedNodes = null)
     {
         var map = new Dictionary<int, double>();
         var inv = CultureInfo.InvariantCulture;
@@ -239,11 +239,14 @@ public static class SeepageCsharpSolve
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2) continue;
-            if (!int.TryParse(parts[0], NumberStyles.Integer, inv, out var tag)) continue;
-            if (!double.TryParse(parts[1], NumberStyles.Float, inv, out var h)) continue;
-            map[tag] = h;
+            if (parts.Length < 2 || !int.TryParse(parts[0], NumberStyles.Integer, inv, out var tag)
+                || !double.TryParse(parts[1], NumberStyles.Float, inv, out var h) || !double.IsFinite(h)
+                || !map.TryAdd(tag, h))
+                throw new InvalidDataException($"水头数据无效或重复：{path}，{line}");
         }
+        if (expectedNodes != null)
+            foreach (var n in expectedNodes)
+                if (!map.ContainsKey(n)) throw new InvalidDataException($"缺少节点 {n} 的水头：{path}");
         return map;
     }
 

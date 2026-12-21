@@ -33,4 +33,13 @@ public static class SiUnit
         pa = v.Value;
         return true;
     }
+
+    /// <summary>
+    /// 界面 kN/m³ → N/m³。倍数与 <see cref="TryKpa"/> 相同（1000），但不是应力。
+    /// 接触 Kn/Kt 用这一入口，不要把它写成 kPa。
+    /// </summary>
+    public static bool TryKnPerM3(string? text, out double? nPerM3) => TryKpa(text, out nPerM3);
+
+    /// <summary>N/m³ → 界面 kN/m³ 文本。不是应力。</summary>
+    public static string ToKnPerM3(double? nPerM3) => ToKpa(nPerM3);
 }

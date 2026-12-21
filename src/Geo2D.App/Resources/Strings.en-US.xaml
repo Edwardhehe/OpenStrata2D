@@ -292,7 +292,7 @@
   <sys:String x:Key="LineProp.D">Diameter D (m)</sys:String>
   <sys:String x:Key="LineProp.Draw">Drag on the figure to draw the section. A rectangle sets width and height; a circle sets the diameter. Scroll to zoom.</sys:String>
   <sys:String x:Key="LineProp.TrussHint">A truss uses area only and connects the line endpoints.</sys:String>
-  <sys:String x:Key="LineProp.BeamHint">A beam uses area and the in-plane inertia I = b·h³/12 (πD⁴/64 for a circle) and shares nodes with the soil. h is the in-plane height.</sys:String>
+  <sys:String x:Key="LineProp.BeamHint">A beam uses area and the in-plane inertia I = b·h³/12 (πD⁴/64 for a circle) and shares nodes with the soil. h is the in-plane height. The interface may be bonded, p-y, or zero-thickness contact.</sys:String>
   <sys:String x:Key="LineProp.NeedSpacing">Spacing must be greater than 0</sys:String>
   <sys:String x:Key="LineProp.Apply">Apply</sys:String>
   <sys:String x:Key="LineProp.Color">Color</sys:String>
@@ -523,7 +523,7 @@
   <sys:String x:Key="Struct.Col.Spec">Spec</sys:String>
   <sys:String x:Key="Struct.Col.Reduction">Reduction</sys:String>
   <sys:String x:Key="Struct.Templates">Member Templates</sys:String>
-  <sys:String x:Key="Struct.Templates.Hint">A template picks one section and one material (E, ν, unit weight). Pile/wall default is fully bonded (equalDOF). Interface = spring uses p-y springs; K is nodal horizontal stiffness N/m.</sys:String>
+  <sys:String x:Key="Struct.Templates.Hint">A template picks one section and one material (E, ν, unit weight). Pile/wall/beam default is fully bonded (equalDOF). Interface = spring uses p-y springs; K is nodal horizontal stiffness N/m. Interface = contact is zero-thickness wall–soil contact; μ, Kn and Kt do not reuse K.</sys:String>
   <sys:String x:Key="Struct.Col.Section">Section</sys:String>
   <sys:String x:Key="Struct.Col.Material">Material</sys:String>
   <sys:String x:Key="Struct.Col.Spacing">Spacing s</sys:String>
@@ -762,7 +762,7 @@
   <sys:String x:Key="Bound.NodeSpring.Kx">Horizontal stiffness Kx</sys:String>
   <sys:String x:Key="Bound.NodeSpring.Ky">Vertical stiffness Ky</sys:String>
   <sys:String x:Key="Bound.NodeSpring.Unit">N/m</sys:String>
-  <sys:String x:Key="Bound.LineSpring.Note">Two-way linear elastic support (horizontal / vertical subgrade modulus). Not compression-only, not an absorbing boundary, and not a pile p-y spring. Thickness is the plane-strain thickness; nodal stiffness is K = k·t·L.</sys:String>
+  <sys:String x:Key="Bound.LineSpring.Note">Two-way linear elastic support (horizontal / vertical subgrade modulus). Not compression-only, not an absorbing boundary, not a pile p-y spring, and not wall–soil contact. Thickness is the plane-strain thickness; nodal stiffness is K = k·t·L.</sys:String>
   <sys:String x:Key="Bound.LineSpring.DefaultName">Line spring-{0}</sys:String>
   <sys:String x:Key="Bound.NodeSpring.DefaultName">Node spring-{0}</sys:String>
   <sys:String x:Key="Bound.Disp.DefaultName">Prescribed-{0}</sys:String>
@@ -1036,6 +1036,16 @@
   <sys:String x:Key="Dlg.Moment">Soil nodes have no rotational DOF; concentrated moments need beam/member nodes (step 4).</sys:String>
   <sys:String x:Key="Status.Saved">Saved: {0}</sys:String>
   <sys:String x:Key="Status.Solved">Solve finished: uy = {0:F4} mm</sys:String>
+  <sys:String x:Key="Result.SurfaceUy">Vertical surface displacement uy = {0:F4} mm</sys:String>
+  <sys:String x:Key="Result.MeshSize">Nodes {0} / Elements {1}</sys:String>
+  <sys:String x:Key="Result.Confined">Theoretical settlement under lateral confinement = {0:F4} mm</sys:String>
+  <sys:String x:Key="Result.Layered">Theoretical settlement of confined layers = {0:F4} mm</sys:String>
+  <sys:String x:Key="Result.RelativeError">Relative error = {0:F3} %</sys:String>
+  <sys:String x:Key="Combo.InvalidItem">Items in load combination {0} must include a valid load case ID and a finite factor.</sys:String>
+  <sys:String x:Key="Result.Applied">Resultant nodal load for {0} ΣF = ({1:F1}, {2:F1}) N</sys:String>
+  <sys:String x:Key="Result.Reactions">Total reaction ΣR = ({0:F1}, {1:F1}) N</sys:String>
+  <sys:String x:Key="Result.LastReactions">Final stage total reaction ΣR = ({0:F1}, {1:F1}) N</sys:String>
+  <sys:String x:Key="Result.Springs">Includes spring reaction ({0:F1}, {1:F1}) N, maximum spring deformation {2:F4} mm</sys:String>
   <sys:String x:Key="Status.Staged">Staged solve finished: {0} stages</sys:String>
   <sys:String x:Key="Unit.Bare" xml:space="preserve">Length {0}    Force {1}    Stress {2}    input kPa</sys:String>
   <sys:String x:Key="Unit.Named" xml:space="preserve">Units {0}    Length {1}    Force {2}    Stress {3}</sys:String>
@@ -1388,6 +1398,9 @@
   <sys:String x:Key="Err.BadNumber">Enter a finite number.</sys:String>
   <sys:String x:Key="Err.ProjectInUse">This project is already open in another window.</sys:String>
   <sys:String x:Key="Err.NoResultFile">The solve finished without a result file.</sys:String>
+  <sys:String x:Key="Err.MeshImport">Mesh file missing or unreadable: {0}</sys:String>
+  <sys:String x:Key="Err.MeshFailed">Meshing did not complete. Subsequent steps were stopped.</sys:String>
+  <sys:String x:Key="Err.SolveFailed">The solve did not complete. Subsequent steps were stopped.</sys:String>
   <sys:String x:Key="Draw.Locked">The model cannot be edited while solving or while results are locked.</sys:String>
   <sys:String x:Key="Err.Poly2">Polyline needs at least 2 points: x,y; x,y; …</sys:String>
   <sys:String x:Key="Err.Auto">[error] automation exception: {0}: {1}</sys:String>
@@ -1502,6 +1515,7 @@
   <sys:String x:Key="Srm.ULimit">Disp. limit</sys:String>
   <sys:String x:Key="Srm.ULimit.Tip">If the maximum displacement exceeds this ratio times the domain height, the trial is unstable even when it converged. Default 0.05.</sys:String>
   <sys:String x:Key="Srm.BadULimit">Displacement limit must be a number greater than 0.</sys:String>
+  <sys:String x:Key="Srm.BadControl">{0} must be a finite number greater than 0.</sys:String>
   <sys:String x:Key="Analysis.LoadSteps">Load steps</sys:String>
   <sys:String x:Key="Analysis.LoadSteps.Hint">Blank: 1 step for elastic and mixed, 10 for Mohr-Coulomb. Construction stages use each stage's own step count.</sys:String>
   <sys:String x:Key="Analysis.BadSteps">Load steps must be an integer of at least 1, or blank.</sys:String>
@@ -1570,7 +1584,7 @@
   <sys:String x:Key="Stage.Cat.Constraint">Boundary</sys:String>
   <sys:String x:Key="Stage.Cat.Load">Static loads</sys:String>
   <sys:String x:Key="Stage.Cat.Contact">Contact</sys:String>
-  <sys:String x:Key="Stage.Cat.Contact.Tip">Contact stage switch deferred (no contact kernel)</sys:String>
+  <sys:String x:Key="Stage.Cat.Contact.Tip">This list is the template definition, not whether this stage is still connected. Excavating one side removes that side's contact. It cannot be dragged.</sys:String>
   <sys:String x:Key="Stage.SideOpts">Options</sys:String>
   <sys:String x:Key="Stage.Col.Sam">Slope (SAM)</sys:String>
   <sys:String x:Key="Stage.Col.Sam.Tip">Stub: needs slip surface; ignored by solver</sys:String>
@@ -1834,4 +1848,38 @@
   <sys:String x:Key="Status.ModelUnlocked">Model unlocked for editing; post-processing hidden</sys:String>
   <sys:String x:Key="Status.ModelLocked">Model locked; viewing results</sys:String>
   <sys:String x:Key="Common.OK">OK</sys:String>
+  <sys:String x:Key="LineProp.Iface.Bonded">Bonded</sys:String>
+  <sys:String x:Key="LineProp.Iface.Spring">p-y spring</sys:String>
+  <sys:String x:Key="LineProp.Iface.Contact">Zero-thickness contact</sys:String>
+  <sys:String x:Key="LineProp.SpringK">p-y stiffness K (N/m)</sys:String>
+  <sys:String x:Key="LineProp.ContactMu">Friction μ</sys:String>
+  <sys:String x:Key="LineProp.ContactKn">Normal stiffness Kn (kN/m³)</sys:String>
+  <sys:String x:Key="LineProp.ContactKt">Tangent stiffness Kt (kN/m³)</sys:String>
+  <sys:String x:Key="LineProp.IgnoreFriction">Ignore friction in the initial-stress step</sys:String>
+  <sys:String x:Key="LineProp.ContactHint">Kn and Kt are lumped with K = k·t·L. Defaults: μ=0.4, Kn=1e6 kN/m³, Kt=Kn/10. Opening the dialog does not write the database.</sys:String>
+  <sys:String x:Key="Prop.SharedContact">Beam / contact</sys:String>
+  <sys:String x:Key="Stage.Cat.Contact.Item">{0}  μ={1}  {2}</sys:String>
+  <sys:String x:Key="Stage.Cat.Contact.FrictionOff">no friction in the initial-stress step</sys:String>
+  <sys:String x:Key="Contact.Err.BadIface">Unknown soil interface. Use bonded, spring, or contact.</sys:String>
+  <sys:String x:Key="Contact.Err.NotBeam">Zero-thickness contact is only for a pile, wall, or beam, not a truss.</sys:String>
+  <sys:String x:Key="Contact.Err.MuNum">Friction μ is not a number.</sys:String>
+  <sys:String x:Key="Contact.Err.MuNeg">Friction μ cannot be negative.</sys:String>
+  <sys:String x:Key="Contact.Err.KNum">Contact stiffness is not a number.</sys:String>
+  <sys:String x:Key="Contact.Err.KPos">Contact stiffness must be greater than zero.</sys:String>
+  <sys:String x:Key="Contact.Err.NoMesh">The contact wall has no mesh nodes.</sys:String>
+  <sys:String x:Key="Contact.Err.NoChain">Contact wall {0} needs at least two nodes.</sys:String>
+  <sys:String x:Key="Contact.Err.NoSide">Contact wall {0} has soil on neither side.</sys:String>
+  <sys:String x:Key="Contact.Err.Branch">Overlapping or branching contact segments on member {0} prevent a two-sided soil split. Check the wall connections.</sys:String>
+  <sys:String x:Key="Contact.Err.Degenerate">Member {0} has a zero-length segment, so the contact normal is undefined.</sys:String>
+  <sys:String x:Key="Contact.Err.Eigen">Eigenvalue analysis cannot include zero-thickness contact.</sys:String>
+  <sys:String x:Key="Contact.Err.Srm">Strength reduction cannot include zero-thickness contact.</sys:String>
+  <sys:String x:Key="Contact.Err.Seepage">A seepage construction stage cannot include zero-thickness contact.</sys:String>
+  <sys:String x:Key="Contact.Warn.MuHigh">Friction μ={0} is above 1.5. Check the value.</sys:String>
+  <sys:String x:Key="Contact.Warn.FrictionInInit">The initial-stress step uses the user friction coefficient.</sys:String>
+  <sys:String x:Key="Contact.Warn.KnHigh">Member {0} nodal penalty {1} N/m is close to the constraint penalty 1e12.</sys:String>
+  <sys:String x:Key="Contact.Info.OneSide">Wall {0} has soil on one side only. Nodes are not split; contact uses the original node.</sys:String>
+  <sys:String x:Key="Post.Tab.Contact">Contact</sys:String>
+  <sys:String x:Key="Post.Contact.Hint">Arrows are nodal forces including thickness and tributary length. Per metre is F/t/1000. Gap is opening-positive.</sys:String>
+  <sys:String x:Key="Post.Contact.Line">#{0}  Fn={1} kN/m  Ft={2} kN/m  gap={3} mm</sys:String>
+  <sys:String x:Key="Post.Contact.Query">Contact #{0}: Fn={1} kN/m, Ft={2} kN/m, gap={3} mm (opening positive)</sys:String>
 </ResourceDictionary>

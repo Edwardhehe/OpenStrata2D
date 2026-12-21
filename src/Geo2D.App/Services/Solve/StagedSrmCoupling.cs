@@ -277,6 +277,8 @@ public static class StagedSrmCoupling
             ActiveAnalysisCaseId = project.ActiveAnalysisCaseId,
             LoadSteps = project.LoadSteps,
         };
+        foreach (var meta in project.Meta)
+            p.Meta.Add(meta);
         foreach (var ac in project.AnalysisCases)
             p.AnalysisCases.Add(ac);
         foreach (var m in project.Materials)
@@ -315,10 +317,9 @@ public static class StagedSrmCoupling
         return p;
     }
 
-    /// <summary>自重和体力不按阶段激活集过滤。</summary>
+    /// <summary>仅自重常驻，附加体力与施工阶段激活集保持一致。</summary>
     private static bool IsGravityLoad(LoadModel ld) =>
-        string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(ld.Type, "body", StringComparison.OrdinalIgnoreCase);
+        string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase);
 
     public static double CharLength(MeshTablesData mesh)
     {

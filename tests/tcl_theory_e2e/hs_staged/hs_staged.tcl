@@ -69,7 +69,7 @@ proc geo2d_topo_drop {patTag seriesTag} {
   puts "TOPO_RAMP_REMOVED pat=$patTag"
   flush stdout
 }
-puts "STAGE_SOLVE=0:初始 test=NormDispIncr tol=0.0001 iter=100"
+puts "STAGE_SOLVE=0:\u521d\u59cb test=NormDispIncr tol=0.0001 iter=100"
 node 1 0 0
 fix 1 1 1
 node 2 1 0
@@ -105,16 +105,16 @@ test NormDispIncr 0.0001 100 0
 algorithm Newton
 analysis Static
 set ok [analyze 1]
-puts {K0_AFTER_NEWTON}
 if {$ok != 0} { puts "ANALYZE_FAIL test=NormDispIncr tol=0.0001 iter=100 rc=$ok" }
 puts "ANALYZE_RC=$ok"
 flush stdout
 flush stderr
 if {$ok != 0} { exit $ok }
+puts {K0_AFTER_NEWTON}
 loadConst -time 0.0
 puts {K0_EQUILIBRATED_LOADCONST}
 flush stdout
-puts "STAGE_BEGIN=0:初始"
+puts "STAGE_BEGIN=0:\u521d\u59cb"
 foreach e [getEleTags] { if {![catch {set _tf [eleForce $e]}]} { set _k0f($e) $_tf } }
 set fp [open "hs_stage_0_disp.out" w]
 foreach n [getNodeTags] { puts $fp "$n 0.0 0.0" }
@@ -161,7 +161,7 @@ foreach e [getEleTags] {
 close $fp
 puts PLASTIC_FILE_OK
 puts "STAGE_END=0"
-puts "STAGE_SOLVE=1:超载 test=NormDispIncr tol=0.0001 iter=100"
+puts "STAGE_SOLVE=1:\u8d85\u8f7d test=NormDispIncr tol=0.0001 iter=100"
 loadConst -time 0.0
 catch {remove timeSeries 2}
 timeSeries Linear 2
@@ -173,38 +173,17 @@ wipeAnalysis
 system UmfPack
 numberer RCM
 constraints Transformation
+integrator LoadControl [expr {1.0 / 8}]
 test NormDispIncr 0.0001 100 0
 algorithm Newton
 analysis Static
-set _geo2d_n 8
-set _geo2d_dLam [expr {1.0 / $_geo2d_n}]
-set _geo2d_pref $_geo2d_dLam
-set _geo2d_remain 1.0
-set _geo2d_minLam [expr {$_geo2d_pref / 64.0}]
-set ok 0
-while {$_geo2d_remain > 1.0e-12} {
-  if {$_geo2d_dLam > $_geo2d_remain} { set _geo2d_dLam $_geo2d_remain }
-  integrator LoadControl $_geo2d_dLam
-  set ok [analyze 1]
-  if {$ok == 0} {
-    set _geo2d_remain [expr {$_geo2d_remain - $_geo2d_dLam}]
-    set _try [expr {$_geo2d_dLam * 2.0}]
-    if {$_try <= $_geo2d_remain && $_try <= $_geo2d_pref + 1.0e-16} { set _geo2d_dLam $_try }
-  } else {
-    set _geo2d_dLam [expr {$_geo2d_dLam * 0.5}]
-    puts "ANALYZE_SUBDIVIDE_CUT dLam=$_geo2d_dLam remain=$_geo2d_remain rc=$ok"
-    if {$_geo2d_dLam < $_geo2d_minLam} { break }
-    set ok 0
-  }
-  flush stdout
-}
-if {$_geo2d_remain > 1.0e-12 && $ok == 0} { set ok -3 }
+set ok [analyze 8]
 if {$ok != 0} { puts "ANALYZE_FAIL test=NormDispIncr tol=0.0001 iter=100 rc=$ok" }
 puts "ANALYZE_RC=$ok"
 flush stdout
 flush stderr
 if {$ok != 0} { exit $ok }
-puts "STAGE_BEGIN=1:超载"
+puts "STAGE_BEGIN=1:\u8d85\u8f7d"
 set fp [open "hs_stage_1_disp.out" w]
 foreach n [getNodeTags] {
   set _ux [nodeDisp $n 1]
@@ -261,5 +240,29 @@ foreach e [getEleTags] {
 close $fp
 puts PLASTIC_FILE_OK
 puts "STAGE_END=1"
+reactions
+set rx 0.0
+set ry 0.0
+set sx 0.0
+set sy 0.0
+set maxDef 0.0
+set _supports [dict create]
+foreach n [lsort -integer -unique [getFixedNodes]] {
+  foreach d [getFixedDOFs $n] {
+    if {$d ni {1 2}} continue
+    dict set _supports [list $n $d] 1
+    foreach slave [getConstrainedNodes $n] {
+      if {$d in [getConstrainedDOFs $slave $n $d]} {
+        dict set _supports [list $slave $d] 1
+      }
+    }
+  }
+}
+foreach nd [dict keys $_supports] {
+  lassign $nd n d
+  if {$d == 1} {set rx [expr {$rx + [nodeReaction $n 1]}]}
+  if {$d == 2} {set ry [expr {$ry + [nodeReaction $n 2]}]}
+}
+puts "SUPPORT_REACTIONS $rx $ry $sx $sy $maxDef"
 puts STAGED_OK
 exit 0

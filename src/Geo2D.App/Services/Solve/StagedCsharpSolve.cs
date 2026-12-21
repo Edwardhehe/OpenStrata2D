@@ -126,14 +126,8 @@ public static class StagedCsharpSolve
             hintDir: project.ProjectPath,
             extraPathDirs: extraPath).ConfigureAwait(false);
         log($"[run] exit={run.ExitCode} {LogTag}");
-        // requireMarkers 已校验 STAGED_OK。真 MohrCoulomb.dll 在进程退出/wipe 时偶发 AV（exit=-1073741819），
-        // 但 STAGED_OK 与 stage_* 结果已落盘；与 HS staged 一样以标记为准，不因拆卸崩溃判失败。
-        var stagedOk = run.Output.Contains("STAGED_OK", StringComparison.Ordinal);
-        if (!stagedOk)
-            throw new InvalidOperationException(
-                $"OpenSees 施工阶段求解失败（exit={run.ExitCode}，无 STAGED_OK）{LogTag}。请查看上方日志。");
         if (run.ExitCode != 0)
-            log($"[warn] exit={run.ExitCode} after STAGED_OK (plugin teardown); treating as success {LogTag}");
+            throw new InvalidOperationException($"OpenSees 施工阶段异常退出（exit={run.ExitCode}）。{LogTag}");
 
         var srmCfg = StagedSrmCoupling.FromProject(project);
         var srmSlices = input.Stages
@@ -147,7 +141,7 @@ public static class StagedCsharpSolve
             hsTrials: false,
             mixedTrials: route.MixedTrials).ConfigureAwait(false);
 
-        WriteResultFiles(project, mesh, input, resultsDir, log, srmResults, srmCfg);
+        WriteResultFiles(project, mesh, input, resultsDir, log, srmResults, srmCfg, run.Output);
     }
 
     /// <summary>
@@ -213,7 +207,7 @@ public static class StagedCsharpSolve
             if (!run.Ok)
                 throw new InvalidOperationException(
                     $"阶段 {i} 渗流求解失败（exit={run.ExitCode}）{LogTag}。");
-            var heads = SeepageCsharpSolve.ParseHead(Path.Combine(resultsDir, headName));
+            var heads = SeepageCsharpSolve.ParseHead(Path.Combine(resultsDir, headName), seepIn.Points.Keys);
             result[i] = heads;
             log($"[seepage] stage {i} heads={heads.Count} {LogTag}");
         }
@@ -321,8 +315,8 @@ public static class StagedCsharpSolve
                     new TclElasticStaticWriter().Write(input, tclPath, dispOutName: dispName);
                 }
 
-                // 不把 ANALYZE_RC=0 设成必需标记：不收敛时 Tcl 会 exit，搜索应记失败并继续，而不是中断。
-                // 真 MohrCoulomb.dll 在结果落盘后偶发访问冲突（exit=-1073741819），与施工阶段主算一样以 ANALYZE_RC=0 为准。
+                var dispPath = Path.Combine(trialDir, dispName);
+                File.Delete(dispPath);
                 var run = runner.RunTcl(
                     tclPath,
                     onLine: line => log(line),
@@ -330,22 +324,10 @@ public static class StagedCsharpSolve
                     hintDir: project.ProjectPath,
                     extraPathDirs: extraPath,
                     ct: ct);
-                if (!run.Output.Contains("ANALYZE_RC=0", StringComparison.Ordinal))
+                if (!SrmCsharpSolve.TrialConverged(run))
                 {
                     log(string.Create(CultureInfo.InvariantCulture,
                         $"[srm-coupled] SRF={srf:0.####} 不收敛 exit={run.ExitCode} {LogTag}"));
-                    return false;
-                }
-                if (run.ExitCode != 0)
-                    log($"[warn] SRF={srf.ToString("0.####", CultureInfo.InvariantCulture)} exit={run.ExitCode} after ANALYZE_RC=0 (plugin teardown) {LogTag}");
-
-                var dispPath = Path.Combine(trialDir, dispName);
-                if (!File.Exists(dispPath))
-                    dispPath = Path.Combine(Path.GetDirectoryName(tclPath)!, dispName);
-                if (!File.Exists(dispPath))
-                {
-                    log(string.Create(CultureInfo.InvariantCulture,
-                        $"[srm-coupled] SRF={srf:0.####} 无位移文件 {LogTag}"));
                     return false;
                 }
                 var disp = ElasticStaticCsharpSolve.ParseDisp(dispPath);
@@ -422,7 +404,8 @@ public static class StagedCsharpSolve
         string resultsDir,
         Action<string>? log = null,
         IReadOnlyList<StagedSrmCoupling.Result>? srmResults = null,
-        StagedSrmCoupling.Cfg? srmCfg = null)
+        StagedSrmCoupling.Cfg? srmCfg = null,
+        string? solverOutput = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(input);
@@ -481,6 +464,7 @@ public static class StagedCsharpSolve
                 ["disp"] = dispObj,
                 ["gp"] = gp,
                 ["structs"] = structs,
+                ["contacts"] = ContactPost.ToJson(Path.Combine(resultsDir, $"contact_{si}.out"), input.Contact),
                 ["inactive"] = inactiveArr,
             };
             PostResultFill.AttachWater(target, spec.WaterReg);
@@ -514,15 +498,8 @@ public static class StagedCsharpSolve
             ["uy_surface_mm"] = lastUySurface * 1000.0,
             ["vtu"] = vtu,
             ["stages"] = stagesMeta.DeepClone(),
-            ["reaction_Rx"] = 0.0,
-            ["reaction_Ry"] = 0.0,
-            ["spring_Rx"] = 0.0,
-            ["spring_Ry"] = 0.0,
-            ["spring_max_def_m"] = 0.0,
         };
-        File.WriteAllText(Path.Combine(resultsDir, "result.json"),
-            PostJsonHelpers.ToText(res, indented: true), Encoding.UTF8);
-
+        TclReactions.AddTo(res, solverOutput, input.Stages[^1].Springs.Count > 0);
         var nodes = new JsonObject();
         foreach (var (id, (x, y)) in input.Points.OrderBy(k => k.Key))
             nodes[id.ToString(CultureInfo.InvariantCulture)] = new JsonArray(x, y);
@@ -558,6 +535,12 @@ public static class StagedCsharpSolve
             ["solver"] = SolverId,
             ["srm_coupled"] = srmArr,
         };
+        res["srm_coupled"] = srmArr.DeepClone();
+        res["init_method"] = post["init_method"]!.DeepClone();
+        res["init_fallback"] = post["init_fallback"]!.DeepClone();
+        File.WriteAllText(Path.Combine(resultsDir, "result.json"),
+            PostJsonHelpers.ToText(res, indented: true), Encoding.UTF8);
+
         File.WriteAllText(Path.Combine(resultsDir, "post.json"),
             PostJsonHelpers.ToText(post, indented: false), Encoding.UTF8);
 

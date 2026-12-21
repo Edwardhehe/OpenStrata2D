@@ -92,6 +92,8 @@ public sealed class TclHsStagedWriter
         /// <summary>K0 过程的单元应力（压缩为正，与 HardeningSoil 初应力约定一致）。</summary>
         public Dictionary<int, TclGeostatic.CellStress> K0Field { get; } = new();
         public TclStructElems.Plan? Structs { get; set; }
+        /// <summary>零厚度接触。无接触或墙从未激活时为 null。</summary>
+        public ContactModel? Contact { get; set; }
         /// <summary>分析工况上的绝对收敛准则。K0、重力、开挖和混自由度都用这一条；混自由度且未显式指定时改用不平衡力。</summary>
         public string ConvTest { get; set; } = TclConvergence.DefaultTest;
         public double ConvTol { get; set; } = TclConvergence.DefaultTol;
@@ -169,7 +171,8 @@ public sealed class TclHsStagedWriter
         ArgumentNullException.ThrowIfNull(mesh);
         RemovedDruckerPrager.ThrowIfPresent(project);
         TclMesh.RequireNonEmpty(mesh, "写 HS staged Tcl。");
-        if (project.Stages.Count == 0)
+        var solveStages = StageSetService.ActiveStages(project).ToList();
+        if (solveStages.Count == 0)
             throw new InvalidOperationException("工程无施工阶段，无法组装 HS staged Tcl。");
 
         // 瞬态渗流对齐胖脚本：IsCoupledSeepage 含 seepage_transient → 稳态半耦合
@@ -187,6 +190,14 @@ public sealed class TclHsStagedWriter
         input.Thickness = TclMech.ReadThickness(project);
         (input.ConvTest, input.ConvTol, input.ConvIter) = TclConvergence.Read(project);
         input.ConvExplicit = TclConvergence.IsExplicit(project);
+        ContactGuard.ThrowIfStagedBlocked(project, solveStages);
+        var states = StageService.States(project, solveStages);
+        var contactEver = new HashSet<long>();
+        foreach (var stEarly in states)
+            foreach (var sid in stEarly.Structs) contactEver.Add(sid);
+        var preparedContact = ContactMesh.Prepare(project, mesh, contactEver);
+        mesh = preparedContact.Mesh;
+        input.Contact = preparedContact.Model.HasGeometry ? preparedContact.Model : null;
         TclMesh.FillPoints(input.Points, mesh);
 
         foreach (var e in mesh.Elements)
@@ -221,8 +232,6 @@ public sealed class TclHsStagedWriter
         TclMech.ApplyBoundaries(
             input.Fix, input.Springs, input.Disps, project, mesh, input.Points, input.Thickness, input.BoundaryWarnings);
 
-        var solveStages = StageSetService.ActiveStages(project).ToList();
-        var states = StageService.States(project, solveStages);
         var ordered = StageService.Ordered(solveStages).ToList();
         if (states.Count != ordered.Count)
             throw new InvalidOperationException("StageService.States 与阶段列表长度不一致。");
@@ -238,6 +247,7 @@ public sealed class TclHsStagedWriter
         }
 
         Dictionary<int, double>? carriedHeads = null;
+        var stagedBody = new TclStageBody();
         for (var i = 0; i < ordered.Count; i++)
         {
             var stg = ordered[i];
@@ -264,6 +274,8 @@ public sealed class TclHsStagedWriter
             TclStageBoundary.CopyActive(
                 spec.Fix, spec.Springs, spec.Disps, boxFix, project, mesh, input.Points, input.Thickness,
                 spec.ActiveConstraints, input.BoundaryWarnings);
+            if (input.Contact != null)
+                ContactMesh.CopySupports(input.Contact, spec.Fix, spec.Springs, spec.Disps);
             foreach (var (id, preload) in st.Preload) spec.Preload[id] = preload;
             foreach (var (rid, rw) in st.WaterReg)
                 spec.WaterReg[rid] = rw;
@@ -281,6 +293,8 @@ public sealed class TclHsStagedWriter
                 spec.ExtLoadsFx, spec.ExtLoadsFy, project, mesh, input.Points, input.Cells, input.Thickness,
                 activeElementTags: spec.ActiveElements,
                 onlyLoadIds: spec.ActiveLoads);
+            if (input.Contact != null)
+                ContactMesh.HalveBoundaryLoads(input.Contact, mesh, spec.ExtLoadsFx, spec.ExtLoadsFy);
             TclNodalLoads.ApplyPointMoments(
                 spec.ExtLoadsMz, project, mesh, input.Points, input.Structs,
                 onlyLoadIds: spec.ActiveLoads,
@@ -293,6 +307,8 @@ public sealed class TclHsStagedWriter
                     spec.ExtLoadsFx, spec.ExtLoadsFy, spec.WaterReg,
                     input.Thickness);
             }
+            stagedBody.AddCorrections(input.Cells, input.Points, input.Thickness, spec.ActiveElements,
+                spec.Body, spec.ExtLoadsFx, spec.ExtLoadsFy);
             MergeExtIntoTotal(spec);
             input.Stages.Add(spec);
         }
@@ -320,6 +336,10 @@ public sealed class TclHsStagedWriter
                 input.K0Field[kv.Key] = kv.Value;
         }
 
+        ContactLife.NoteUserFrictionInInitial(
+            input.Contact,
+            input.Stages.Count > 0 && TclGeostatic.IsContactInitialStep(input.Geostatic.Effective),
+            input.Stages.Count > 0 ? input.Stages[0].ActiveStructs : null);
         return input;
     }
 
@@ -353,6 +373,7 @@ public sealed class TclHsStagedWriter
         L("fconfigure stderr -buffering line");
         L("model basic -ndm 2 -ndf 2");
         TclConstraints.EmitWarnings(sb, input.BoundaryWarnings);
+        ContactLife.EmitWarnings(sb, input.Contact);
         var geoName = input.Geostatic?.TclName ?? (k0Ic ? "k0" : "gravity");
         var geoFb = input.Geostatic?.Fallback ?? "";
         L($"puts \"{TclGeostatic.Banner} {geoName} fallback={geoFb}\"");
@@ -393,10 +414,13 @@ public sealed class TclHsStagedWriter
 
         // 节点随单元出现。fix/弹簧按阶段激活集 Sync（对齐 TclStagedWriter + TclStageBoundary.Runtime）。
         var nodesCreated = new HashSet<int>();
+        // 跨阶段累计已删除节点：强制位移的 sp 与荷载不能再为这些节点重写（指向不存在节点会 FATAL）。
+        var droppedAll = new HashSet<int>();
         var bc = new TclStageBoundary.Runtime();
         void EnsureNode(int n, StageSpec stage)
         {
             if (!nodesCreated.Add(n)) return;
+            droppedAll.Remove(n);
             if (!input.Points.TryGetValue(n, out var xy)) return;
             TclMesh.EmitNode(sb, n, xy.X, xy.Y, inv);
             if (stage.Fix.TryGetValue(n, out var fx) && (fx.FixUx != 0 || fx.FixUy != 0))
@@ -438,20 +462,26 @@ public sealed class TclHsStagedWriter
         var structMatTag = 1_000_000;
         var pat = 0;
         var patternTags = new List<int>();
-        // 跨阶段累计已删除节点：强制位移的 sp 不能再为这些节点重写（sp 指向不存在节点会 FATAL）。
-        var droppedAll = new HashSet<int>();
         // 上阶段已施加的 imposed disp（pattern 内 sp）。无孤儿时 loadConst 不拆 pattern，须按阶段 remove/重写。
         var prevImposedDisp = new Dictionary<(int Node, int Dof), double>();
+        var contactLife = ContactLife.Create(input.Contact);
+        var contactInitial0 = TclGeostatic.IsContactInitialStep(input.Geostatic?.Effective ?? TclGeostatic.Kind.Gravity);
+        var contactStages = input.Stages.Select((s, i) =>
+            (i == 0 && contactInitial0, s.ActiveStructs)).ToList();
+        var contactUmf = input.Contact?.NeedsUmfPack(contactStages) == true;
 
         for (var si = 0; si < input.Stages.Count; si++)
         {
             var spec = input.Stages[si];
-            var nameEsc = spec.Name.Replace("\\", "_").Replace("\"", "_").Replace("\n", "_");
+            var nameEsc = TclResultDump.EscapeLabel(spec.Name);
             // STAGE_BEGIN 仍写在本阶段求解之后（测试用它切开阶段体）。失败时进程已 exit，
             // 所以在 analyze 之前另打 STAGE_SOLVE，带上阶段名和收敛准则。
-            var convName = TclConvergence.Normalize(input.ConvTest);
-            L(string.Create(inv,
-                $"puts \"STAGE_SOLVE={si}:{nameEsc} test={convName} tol={input.ConvTol.ToString("G8", inv)} iter={input.ConvIter}\""));
+            var mixedNdf = input.Structs is { HasTwins: true } && spec.ActiveStructs.Count > 0;
+            var convLine = TclMixedDof.SolveTestLine(mixedNdf, input.ConvExplicit,
+                input.ConvTest, input.ConvTol, input.ConvIter);
+            var fields = convLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var criterion = $"test={fields[1]} tol={fields[2]} iter={fields[3]}";
+            L($"puts \"STAGE_SOLVE={si}:{nameEsc} {criterion}\"");
             var active = spec.ActiveElements;
             var loadsFy = spec.LoadsFy;
             var loadsFx = spec.LoadsFx;
@@ -475,6 +505,8 @@ public sealed class TclHsStagedWriter
                         if (n >= TclStructElems.StructNodeBase && n < TclStructElems.GenNodeBase)
                         {
                             var soil = n - TclStructElems.StructNodeBase;
+                            if (input.Contact != null && input.Contact.IsContactSoil(soil))
+                                continue;
                             if (stagePlan.Twins.ContainsKey(soil))
                                 stillUsed.Add(soil);
                         }
@@ -486,6 +518,10 @@ public sealed class TclHsStagedWriter
                 }
             }
             var droppedNodes = new HashSet<int>();
+            // 第 0 步仍按初应力捆绑；之后建接触直接按用户 μ。
+            var tieInitial = si == 0 && contactInitial0;
+            contactLife?.Retire(sb, stillUsed, spec.ActiveStructs, tieInitial);
+            var contactTouched = contactLife?.LastRetireChanged == true;
 
             if (removed.Count > 0 || (born.Count > 0 && prevActive.Count > 0))
                 TclStageRamp.EmitClear(sb);
@@ -553,9 +589,7 @@ public sealed class TclHsStagedWriter
                 TclStageRamp.EmitCapture(sb, born, -1.0, $"CAPTURE_BORN={si}");
             }
 
-            // 本阶段新生构件带预加力（预应力锚杆/支撑）时，单元初应力只在 analyze 后进入体系；
-            // 若该阶段没有外载增量也不 analyze，预加力等于没加、该阶段结果与上一阶段逐位相同。
-            var bornPreload = false;
+            var structChanged = false;
 
             // simple bonded structs（对齐 TclStagedWriter）
             if (input.Structs is { HasMembers: true } plan)
@@ -563,6 +597,7 @@ public sealed class TclHsStagedWriter
                 var structOn = spec.ActiveStructs;
                 var goneS = prevStruct.Except(structOn).OrderBy(x => x).ToList();
                 var bornS = structOn.Except(prevStruct).OrderBy(x => x).ToList();
+                structChanged = goneS.Count != 0 || bornS.Count != 0;
                 foreach (var mid in goneS)
                 {
                     var rec = plan.Members.FirstOrDefault(m => m.Id == mid);
@@ -576,10 +611,11 @@ public sealed class TclHsStagedWriter
                     if (sub.HasMembers)
                     {
                         TclStageRamp.ApplyStagePreload(sub, spec.Preload);
-                        // 只有本阶段真的带预加力才需要额外 analyze；单纯激活梁（悬臂桩）保持原行为。
-                        bornPreload = sub.Trusses.Any(t => Math.Abs(t.Prestress) > 0);
                         // 上一阶段开挖删掉的土节点（构件端点）必须先补建，再写 truss/构件。
                         EnsureStructEndNodes(sub, spec);
+                        foreach (var rec in sub.Members)
+                            foreach (var mn in rec.Nodes)
+                                droppedAll.Remove(mn);
                         var mark = sb.Length;
                         structMatTag = TclStructElems.Emit(sb, sub, input.Points, emitEqualDof: true, matTag0: structMatTag);
                         // model basic 清空 TimeSeries。阶段 0 的 pattern Plain … 1 依赖 tag 1，必须在重建后再声明一次。
@@ -590,17 +626,43 @@ public sealed class TclHsStagedWriter
                 prevStruct = new HashSet<long>(structOn);
             }
 
+            // 梁单元已经 remove element。这里再删悬空中介点和孪生，Engage 才能在再次出生时重建并 setNodeDisp。
+            // 若旧 loadPattern 仍引用被删孪生节点（如集中力矩），须先拆旧 pattern 再 remove node。
+            var dropSb = new StringBuilder();
+            var droppedContact = new List<int>();
+            contactLife?.DropUnusedNodes(
+                dropSb,
+                ContactLife.ActiveMemberNodes(input.Structs, spec.ActiveStructs),
+                n =>
+                {
+                    nodesCreated.Remove(n);
+                    droppedAll.Add(n);
+                    droppedContact.Add(n);
+                });
+            if (droppedContact.Count > 0)
+            {
+                if (si > 0 && droppedNodes.Count == 0 && patternTags.Count > 0)
+                {
+                    foreach (var ptag in patternTags)
+                        L($"catch {{remove loadPattern {ptag}}}");
+                    patternTags.Clear();
+                }
+                droppedNodes.UnionWith(droppedContact);
+                sb.Append(dropSb);
+            }
+            contactLife?.Engage(sb, stillUsed, spec.ActiveStructs, tieInitial, spec.Fix);
+            if (contactLife?.LastEngageChanged == true)
+                contactTouched = true;
+
             foreach (var (n, _, _) in spec.Springs)
                 EnsureNode(n, spec);
             foreach (var (n, _) in spec.Disps.Keys)
                 EnsureNode(n, spec);
-            bc.Sync(sb, spec.Fix, spec.Springs, input.Points, nodesCreated);
+            var supportsChanged = bc.Sync(sb, spec.Fix, spec.Springs, input.Points, nodesCreated);
             var gravityRef = input.Geostatic?.Effective == TclGeostatic.Kind.Gravity;
             if (spec.ResetDisp)
                 TclStageBoundary.EmitResetBaseline(sb, subtractGeo: gravityRef && si > 0);
 
-            // 本阶段已激活 ndf=3 梁孪生 → Penalty；阶段 0 通常无桩，仍走 Transformation+Linear
-            var mixedNdf = input.Structs is { HasTwins: true } && spec.ActiveStructs.Count > 0;
             if (si == 0)
             {
                 if (nilStep)
@@ -622,21 +684,19 @@ public sealed class TclHsStagedWriter
                     L("puts {K0_NIL_STEP slope}");
                     L("flush stdout");
                     L("wipeAnalysis");
-                    EmitAnalysisBlock(sb, spec.NSteps, k0Ic: false, mixedNdf: mixedNdf, explicitConv: input.ConvExplicit,
-                        input.ConvTest, input.ConvTol, input.ConvIter);
+                    EmitAnalysisBlock(sb, spec.NSteps, false, mixedNdf, convLine, criterion, contactUmf);
                 }
                 else
                 {
-                pat++;
-                patternTags.Add(pat);
-                L($"pattern Plain {pat} 1 {{");
-                TclNodalLoads.AppendNodalLoadLines(sb, loadsFx, loadsFy, spec.LoadsMz, inv);
-                if (spec.Disps.Count > 0)
-                    TclConstraints.EmitImposedDisp(sb, TclStageRamp.LiveDisps(spec.Disps, droppedAll));
-                L("}");
-                L("wipeAnalysis");
-                EmitAnalysisBlock(sb, spec.NSteps, k0Ic: k0Ic, mixedNdf: mixedNdf, explicitConv: input.ConvExplicit,
-                    input.ConvTest, input.ConvTol, input.ConvIter);
+                    pat++;
+                    patternTags.Add(pat);
+                    L($"pattern Plain {pat} 1 {{");
+                    TclNodalLoads.AppendNodalLoadLines(sb, loadsFx, loadsFy, spec.LoadsMz, inv);
+                    if (spec.Disps.Count > 0)
+                        TclConstraints.EmitImposedDisp(sb, TclStageRamp.LiveDisps(spec.Disps, droppedAll));
+                    L("}");
+                    L("wipeAnalysis");
+                    EmitAnalysisBlock(sb, spec.NSteps, k0Ic, mixedNdf, convLine, criterion, contactUmf);
                 }
                 prevImposedDisp.Clear();
                 foreach (var kv in TclStageRamp.LiveDisps(spec.Disps, droppedAll))
@@ -754,14 +814,12 @@ public sealed class TclHsStagedWriter
                     imposedDispTouched = true;
                 }
 
-                // 构件新生（含预应力锚杆）也会改变刚度/初应力：只激活带预加力的锚杆、无外载增量的阶段必须照样 analyze，
-                // 否则 preload 只写进单元定义而从未求解，该阶段结果与上一阶段逐位相同。
-                if (hasDelta || meshChanged || imposedDispTouched || bornPreload)
+                // 拆撑和约束变化也要重新平衡，即使外载与土单元均未改变。
+                if (hasDelta || meshChanged || imposedDispTouched || structChanged || supportsChanged || contactTouched)
                 {
                     if (meshChanged)
                         TclStageRamp.EmitCancelRamp(sb, 9100 + si, 9100 + si);
-                    EmitAnalysisBlock(sb, spec.NSteps, k0Ic: false, mixedNdf: mixedNdf, explicitConv: input.ConvExplicit,
-                        input.ConvTest, input.ConvTol, input.ConvIter);
+                    EmitAnalysisBlock(sb, spec.NSteps, false, mixedNdf, convLine, criterion, contactUmf);
                     if (meshChanged)
                         TclStageRamp.EmitDropRamp(sb, 9100 + si, 9100 + si);
                 }
@@ -808,6 +866,7 @@ public sealed class TclHsStagedWriter
                 L("puts DISP_FILE_OK");
                 TclResultDump.EmitAveragedStress(sb, StressOutName(si));
             }
+            ContactLife.EmitDump(sb, $"contact_{si}.out", input.Contact);
             TclResultDump.EmitLocalForces(sb, ForceOutName(si));
             TclResultDump.EmitPlastic(sb, PlasticOutName(si));
             L(string.Create(inv, $"puts \"STAGE_END={si}\""));
@@ -823,6 +882,7 @@ public sealed class TclHsStagedWriter
             prevLoadsMz = new Dictionary<int, double>(spec.LoadsMz);
         }
 
+        TclReactions.Emit(sb, input.Stages[^1].Springs);
         L("puts STAGED_OK");
         L("exit 0");
 
@@ -855,88 +915,30 @@ public sealed class TclHsStagedWriter
             sb.AppendLine($"nDMaterial HardeningSoil {mid} {args} {rho}");
     }
 
-    /// <summary>
-    /// 施工阶段分析步。只用分析工况上的收敛准则和 Newton，失败不换算法、不放宽容差。
-    /// 按设定步长积分；某步未收敛时把该步增量对半再试，直到小于最小步长。
-    /// </summary>
-    /// <param name="mixedNdf">已激活 ndf=3 梁时用 Penalty。</param>
-    /// <param name="explicitConv">分析工况写了非默认准则时为真。</param>
-    internal static void EmitAnalysisBlock(StringBuilder sb, int nsteps, bool k0Ic, bool mixedNdf, bool explicitConv,
-        string convTest, double convTol, int convIter)
+    /// <summary>每个分析块只调用一次 Newton 分析，失败时保留原始返回码并立即退出。</summary>
+    private static void EmitAnalysisBlock(StringBuilder sb, int nsteps, bool k0Ic, bool mixedNdf,
+        string convLine, string criterion, bool asymmetricContact)
     {
         void L(string s) => sb.AppendLine(s);
-        var convLine = TclMixedDof.SolveTestLine(mixedNdf, explicitConv, convTest, convTol, convIter);
-        var inv = CultureInfo.InvariantCulture;
-        string failTest;
-        double failTol;
-        int failIter;
-        if (mixedNdf && !explicitConv)
-        {
-            failTest = TclConvergence.Unbalance;
-            failTol = 1.0e3;
-            failIter = 200;
-        }
-        else
-        {
-            failTest = TclConvergence.Normalize(convTest);
-            failTol = convTol > 0 && !double.IsNaN(convTol) && !double.IsInfinity(convTol) ? convTol : TclConvergence.DefaultTol;
-            failIter = convIter > 0 ? convIter : TclConvergence.DefaultIter;
-        }
-        var failLine = string.Create(inv,
-            $"if {{$ok != 0}} {{ puts \"ANALYZE_FAIL test={failTest} tol={failTol:G8} iter={failIter} rc=$ok\" }}");
-        if (k0Ic)
-        {
-            L(mixedNdf ? TclMixedDof.MixedSystemLine : "system UmfPack");
-            L(mixedNdf ? TclMixedDof.MixedNumbererLine : "numberer RCM");
-            L(mixedNdf ? TclMixedDof.PenaltyLine : TclMixedDof.TransformationLine);
-            L("integrator LoadControl 1.0");
-            L(convLine);
-            L("algorithm Newton");
-            L("analysis Static");
-            L("set ok [analyze 1]");
-            L("puts {K0_AFTER_NEWTON}");
-            L(failLine);
-            TclConvergence.EmitStopUnlessConverged(sb);
-            L("loadConst -time 0.0");
-            L("puts {K0_EQUILIBRATED_LOADCONST}");
-            L("flush stdout");
-            return;
-        }
-
-        var n = Math.Max(nsteps, 1);
-        L("wipeAnalysis");
-        L(mixedNdf ? TclMixedDof.MixedSystemLine : "system UmfPack");
+        var n = k0Ic ? 1 : Math.Max(nsteps, 1);
+        if (!k0Ic) L("wipeAnalysis");
+        L(asymmetricContact || !mixedNdf ? "system UmfPack" : TclMixedDof.MixedSystemLine);
         L(mixedNdf ? TclMixedDof.MixedNumbererLine : "numberer RCM");
         L(mixedNdf ? TclMixedDof.PenaltyLine : TclMixedDof.TransformationLine);
+        L(n == 1 ? "integrator LoadControl 1.0" : $"integrator LoadControl [expr {{1.0 / {n}}}]");
         L(convLine);
         L("algorithm Newton");
         L("analysis Static");
-        // 先按设定步长走完；某步失败则对半切开再试，不换算法、不放宽容差。
-        L("set _geo2d_n " + n.ToString(inv));
-        L("set _geo2d_dLam [expr {1.0 / $_geo2d_n}]");
-        L("set _geo2d_pref $_geo2d_dLam");
-        L("set _geo2d_remain 1.0");
-        L("set _geo2d_minLam [expr {$_geo2d_pref / 64.0}]");
-        L("set ok 0");
-        L("while {$_geo2d_remain > 1.0e-12} {");
-        L("  if {$_geo2d_dLam > $_geo2d_remain} { set _geo2d_dLam $_geo2d_remain }");
-        L("  integrator LoadControl $_geo2d_dLam");
-        L("  set ok [analyze 1]");
-        L("  if {$ok == 0} {");
-        L("    set _geo2d_remain [expr {$_geo2d_remain - $_geo2d_dLam}]");
-        L("    set _try [expr {$_geo2d_dLam * 2.0}]");
-        L("    if {$_try <= $_geo2d_remain && $_try <= $_geo2d_pref + 1.0e-16} { set _geo2d_dLam $_try }");
-        L("  } else {");
-        L("    set _geo2d_dLam [expr {$_geo2d_dLam * 0.5}]");
-        L("    puts \"ANALYZE_SUBDIVIDE_CUT dLam=$_geo2d_dLam remain=$_geo2d_remain rc=$ok\"");
-        L("    if {$_geo2d_dLam < $_geo2d_minLam} { break }");
-        L("    set ok 0");
-        L("  }");
-        L("  flush stdout");
-        L("}");
-        L("if {$_geo2d_remain > 1.0e-12 && $ok == 0} { set ok -3 }");
-        L(failLine);
+        L($"set ok [analyze {n}]");
+        L($"if {{$ok != 0}} {{ puts \"ANALYZE_FAIL {criterion} rc=$ok\" }}");
         TclConvergence.EmitStopUnlessConverged(sb);
+        if (k0Ic)
+        {
+            L("puts {K0_AFTER_NEWTON}");
+            L("loadConst -time 0.0");
+            L("puts {K0_EQUILIBRATED_LOADCONST}");
+            L("flush stdout");
+        }
     }
 
     private static TclStructElems.Plan FilterPlan(TclStructElems.Plan full, HashSet<long> memberIds)
@@ -968,6 +970,8 @@ public sealed class TclHsStagedWriter
                 sub.Twins[soil] = tw;
                 if (full.PyK.TryGetValue(soil, out var kn))
                     sub.PyK[soil] = kn;
+                if (full.ContactSoils.Contains(soil))
+                    sub.ContactSoils.Add(soil);
             }
         }
         foreach (var (gn, g) in full.Gen)
@@ -1022,20 +1026,19 @@ public sealed class TclHsStagedWriter
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(spec);
 
-        var gravity = new List<LoadModel>();
+        var gravity = new List<(LoadModel Load, HashSet<long>? Regions)>();
         foreach (var ld in loads ?? Array.Empty<LoadModel>())
         {
             if (string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(ld.Type, "body", StringComparison.OrdinalIgnoreCase))
-                gravity.Add(ld);
+                || (spec.ActiveLoads.Contains(ld.Id) && string.Equals(ld.Type, "body", StringComparison.OrdinalIgnoreCase)))
+                gravity.Add((ld, TclNodalLoads.TargetRegions(ld)));
         }
         if (gravity.Count == 0) return;
 
-        var wetActive = spec.Seepage || spec.WaterReg.Values.Any(w => !w.IsDry);
-        var activeList = spec.ActiveElements
-            .OrderBy(t => t)
-            .Select(t => input.Cells.FirstOrDefault(c => c.Tag == t))
-            .Where(c => c.Conn is not null)
+        var wetActive = spec.SeepHeads is { Count: > 0 } || spec.Seepage || spec.WaterReg.Values.Any(w => !w.IsDry);
+        var activeList = input.Cells
+            .Where(c => spec.ActiveElements.Contains(c.Tag))
+            .OrderBy(c => c.Tag)
             .ToList();
 
         foreach (var (etag, conn, rid) in input.Cells)
@@ -1046,8 +1049,9 @@ public sealed class TclHsStagedWriter
 
             var rho = mat.Density;
             double bx = 0, by = 0;
-            foreach (var ld in gravity)
+            foreach (var (ld, regions) in gravity)
             {
+                if (regions != null && !regions.Contains(rid)) continue;
                 if (string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase))
                 {
                     bx += rho * (ld.Gx ?? 0.0);

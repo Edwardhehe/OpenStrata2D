@@ -49,6 +49,8 @@ public partial class PostViewModel : ObservableObject
     [ObservableProperty] private string _chartXMax = "";
     public const double ChartW = 360, ChartH = 180;
     public ObservableCollection<SectionPoint> Section { get; } = new();
+    /// <summary>接触页文字。每延米已除厚度。</summary>
+    public ObservableCollection<string> ContactRows { get; } = new();
 
     [RelayCommand] public void DrawCut() { CutText = ""; Pick = PostPick.Cut; Active = true; UpdateSection(); _changed(); }
     [RelayCommand] public void ClearCut() { CutText = ""; Pick = PostPick.None; UpdateSection(); _changed(); }
@@ -57,7 +59,12 @@ public partial class PostViewModel : ObservableObject
     {
         Section.Clear(); ChartPoints = new();
         var line = PostSection.Parse(CutText);
-        if (Data == null || Current == null || Quantity == null || line.Count < 2) { ChartYMax = ChartYMin = ChartXMax = ""; return; }
+        ChartYMax = ChartYMin = ChartXMax = "";
+        if (Data == null || Current == null || Quantity == null || line.Count < 2)
+        {
+            SectionInfo = Loc.Get("Post.SectionHint");
+            return;
+        }
         var q = Quantity.Q;
         var pts = PostSection.Sample(Data, PostService.NodalField(Data, Current, q), line, PostService.Unit(q));
         foreach (var p in pts) Section.Add(p);
@@ -178,7 +185,7 @@ public partial class PostViewModel : ObservableObject
         return DiagramScaleText.Trim().ToLowerInvariant() is "auto" or "" ? auto : auto * (Num(DiagramScaleText) ?? 1);
     }
 
-    public PostTarget? Current => Data != null && Data.Targets.TryGetValue(Target, out var t) ? t : null;
+    public PostTarget? Current => Data != null && !string.IsNullOrEmpty(Target) && Data.Targets.TryGetValue(Target, out var t) ? t : null;
     /// <summary>当前为单独稳态渗流结果：物理量树仅渗流场，不显示位移/应力。</summary>
     public bool IsSeepage => Data?.IsSeepage == true || Current?.IsSeepage == true;
     public bool IsMechanical => !IsSeepage;
@@ -188,8 +195,22 @@ public partial class PostViewModel : ObservableObject
     {
         var f = Path.Combine(projectPath, "results", "post.json");
         if (!File.Exists(f)) { ClearLoaded(); return; }
-        Data = PostData.Load(f);
+        if (!string.Equals(Data?.SourcePath, f, StringComparison.OrdinalIgnoreCase))
+            ClearLoaded();
         var keep = Target; var kq = Quantity?.Q; var kh = HistorySel?.Key;
+        PostData loaded;
+        try
+        {
+            loaded = PostData.Load(f);
+            if (!loaded.Targets.ContainsKey(loaded.Main))
+                throw new InvalidDataException(Loc.Get("Post.NoResult"));
+        }
+        catch
+        {
+            ClearLoaded();
+            throw;
+        }
+        Data = loaded;
         Targets.Clear(); foreach (var k in Data.Targets.Keys) Targets.Add(k);
         StageList.Clear(); foreach (var s in Data.Stages) StageList.Add(s);
         HistorySeries.Clear(); foreach (var s in PostHistory.Series(Data)) HistorySeries.Add(s);
@@ -204,6 +225,10 @@ public partial class PostViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSeepage));
         OnPropertyChanged(nameof(IsMechanical));
         HistorySel = HistorySeries.FirstOrDefault(s => s.Key == kh) ?? DefaultSeries();
+        RefreshContacts();
+        UpdateHistory();
+        RefreshQuery();
+        Notify();
         OnPropertyChanged(nameof(IsStaged));
         Info = Data.IsStaged
             ? Loc.Get("Post.StagedInfo", Data.Stages.Count, Data.InitMethod, Data.Nodes.Count, Data.AllCells.Count)
@@ -214,7 +239,16 @@ public partial class PostViewModel : ObservableObject
     public void ClearLoaded()
     {
         Data = null;
+        Active = false;
+        Pick = PostPick.None;
+        QueryPoint = null;
+        QueryText = Loc.Get("Post.PickHint");
+        CutText = "";
+        ViewBox = null;
+        ExportInfo = Loc.Get("Post.ExportHint");
+        ContactRows.Clear();
         Targets.Clear();
+        Target = "";
         StageList.Clear();
         HistorySeries.Clear();
         Quantities.Clear();
@@ -323,8 +357,23 @@ public partial class PostViewModel : ObservableObject
         return ScaleText.Trim().ToLowerInvariant() is "auto" or "" ? PostService.AutoScale(Data, Current) : Num(ScaleText) ?? 1;
     }
 
+    partial void OnTabIndexChanged(int value)
+    {
+        RefreshContacts();
+        if (Active) _changed();
+    }
+
+    /// <summary>按当前目标重填接触页。</summary>
+    public void RefreshContacts()
+    {
+        ContactRows.Clear();
+        if (Current == null) return;
+        foreach (var c in Current.Contacts) ContactRows.Add(ContactPost.FormatLine(c));
+    }
+
     partial void OnTargetChanged(string value)
     {
+        if (string.IsNullOrEmpty(value)) return;
         Data?.SetTarget(value);
         if (Data?.StageOf(value) is { } s && s != SelectedStage) SelectedStage = s;
         OnPropertyChanged(nameof(IsSeepage));
@@ -341,9 +390,15 @@ public partial class PostViewModel : ObservableObject
             if (IsSeepage) { Deformed = false; Diagram = DiagramKind.None; ShowPlastic = false; }
         }
         UpdateHistory();
+        RefreshContacts();
+        RefreshQuery();
         Notify();
     }
-    partial void OnQuantityChanged(PostQuantityItem? value) => Notify();
+    partial void OnQuantityChanged(PostQuantityItem? value)
+    {
+        RefreshQuery();
+        Notify();
+    }
     partial void OnAutoRangeChanged(bool value) => Notify();
     partial void OnLevelsChanged(int value) => Notify();
     partial void OnDeformedChanged(bool value) => Notify();
@@ -363,10 +418,7 @@ public partial class PostViewModel : ObservableObject
     {
         SectionInfo = Section.Count == 0 ? Loc.Get("Post.SectionHint") : SectionInfo;
         ExportInfo = Loc.Get("Post.ExportHint");
-        if (QueryPoint is { } qp && Data != null && Current != null && Quantity != null)
-            QueryText = PostQuery.Describe(Data, Current, qp.X, qp.Y, Quantity.Q, Data.HasWater);
-        else
-            QueryText = Loc.Get("Post.PickHint");
+        RefreshQuery();
         if (Data == null) Info = Loc.Get("Post.NoResult");
         if (Quantities.Count > 0 && Data != null)
         {
@@ -378,6 +430,14 @@ public partial class PostViewModel : ObservableObject
         UpdateSection();
         UpdatePlasticInfo();
         UpdateHistory();
+    }
+
+    /// <summary>工况、物理量或同名结果改变时，重新计算已拾取位置的读数。</summary>
+    private void RefreshQuery()
+    {
+        QueryText = QueryPoint is { } qp && Data != null && Current != null && Quantity != null
+            ? PostQuery.Describe(Data, Current, qp.X, qp.Y, Quantity.Q, Data.HasWater)
+            : Loc.Get("Post.PickHint");
     }
 
     private void Notify() { UpdateSection(); UpdatePlasticInfo(); if (Active) _changed(); }

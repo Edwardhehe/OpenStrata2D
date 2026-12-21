@@ -357,28 +357,14 @@ def build_mesh():
         """边上的网格节点按几何起点沿链排序。Gmsh 物理组顺序不能直接当相邻边段。"""
         pts = [(int(tags[i]), float(coord[3 * i]), float(coord[3 * i + 1])) for i in range(len(tags))]
         e = edges_by_id.get(eid)
-        if e is None or len(pts) <= 2:
+        if e is None or len(pts) < 2:
             return [p[0] for p in pts]
-        a = pts_by_id[e["start"]]
+        a, b = pts_by_id[e["start"]], pts_by_id[e["end"]]
         sx, sy = float(a["x"]), float(a["y"])
-        used = [False] * len(pts)
-        cur = min(range(len(pts)), key=lambda i: (pts[i][1] - sx) ** 2 + (pts[i][2] - sy) ** 2)
-        order = []
-        while len(order) < len(pts):
-            order.append(cur)
-            used[cur] = True
-            cx, cy = pts[cur][1], pts[cur][2]
-            best, bestd = None, None
-            for i, p in enumerate(pts):
-                if used[i]:
-                    continue
-                d2 = (p[1] - cx) ** 2 + (p[2] - cy) ** 2
-                if bestd is None or d2 < bestd:
-                    bestd, best = d2, i
-            if best is None:
-                break
-            cur = best
-        return [pts[i][0] for i in order]
+        dx, dy = float(b["x"]) - sx, float(b["y"]) - sy
+        # 直线及当前支持的劣弧沿起终点弦的投影单调。单段边也必须服从几何方向。
+        pts.sort(key=lambda p: (p[1] - sx) * dx + (p[2] - sy) * dy)
+        return [p[0] for p in pts]
 
     emap = {"points": {}, "edges": {}, "regions": {}, "surface_region": {str(t): owner[t] for t in surfaces}}
     for d, tag in gmsh.model.getPhysicalGroups():

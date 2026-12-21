@@ -163,3 +163,12 @@ CREATE TABLE IF NOT EXISTS mesh_edge_segs (
     seq         INTEGER
 );
 
+-- 结构构件模板（运行时表以 ProjectDbService 为准；此处与之对齐，含零厚度接触列）
+CREATE TABLE IF NOT EXISTS struct_templates (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
+    e REAL NOT NULL, d REAL, t REAL, a REAL, i REAL, spacing REAL NOT NULL DEFAULT 1,
+    prestress REAL, element TEXT, k REAL, free_length REAL,
+    section_id INTEGER, material_id INTEGER, iface TEXT, color_hex TEXT,
+    contact_mu REAL, contact_kn REAL, contact_kt REAL, contact_mu0_init INTEGER
+);
+

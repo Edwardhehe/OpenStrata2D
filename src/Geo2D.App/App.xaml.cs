@@ -110,7 +110,7 @@ public partial class App : Application
             var prm = args.IndexOf("--params");
             if (prm >= 0 && prm + 2 < args.Count)
                 vm.LoadExampleParams(Path.GetFullPath(args[prm + 1]), Path.GetFullPath(args[prm + 2]));
-            if (Arg("--open") is string op) vm.TryAutoOpenDefaultProject(Path.GetFullPath(op));
+            if (Arg("--open") is string op) vm.LoadFromPath(Path.GetFullPath(op));
             if (Arg("--dxf-sample") is string ds) DxfImportService.WriteSample(ds);
             if (Arg("--dxf") is string dx)
             {
@@ -133,8 +133,7 @@ public partial class App : Application
             }
             if (Arg("--target") is string tg) vm.SolveTarget = tg;
             if (args.Contains("--all")) vm.SolveAllCases = true;
-            if (args.Contains("--mesh")) await vm.MeshAsync();
-            if (args.Contains("--solve")) await vm.SolveAsync();
+            await vm.RunRequestedAnalysisAsync(args.Contains("--mesh"), args.Contains("--solve"));
             if (args.Contains("--post"))
             {
                 vm.ApplyPostArgs(Arg, args.Contains);

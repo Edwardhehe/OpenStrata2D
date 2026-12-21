@@ -63,7 +63,7 @@ public static class SolveAllCasesCsharpSolve
         var factors = LoadTargetFactors.Resolve(src, target);
         var dst = JsonSerializer.Deserialize<ProjectData>(JsonSerializer.Serialize(src))
                   ?? throw new InvalidOperationException("克隆 ProjectData 失败");
-        dst.SolveTarget = "all";
+        dst.SolveTarget = string.IsNullOrWhiteSpace(target) ? "all" : target.Trim();
         LoadTargetFactors.ApplyScaled(src, dst, factors);
         return dst;
     }
@@ -103,9 +103,9 @@ public static class SolveAllCasesCsharpSolve
 
             var entry = ReadCaseSummary(resultsDir, target, factors);
             allres[target] = entry;
-            var uy = entry["uy_surface_mm"]?.GetValue<double>() ?? 0.0;
-            log(string.Create(CultureInfo.InvariantCulture,
-                $"[all] {target}: uy_surface = {uy:0.####} mm {LogTag}"));
+            if (entry["uy_surface_mm"]?.GetValue<double>() is double uy)
+                log(string.Create(CultureInfo.InvariantCulture,
+                    $"[all] {target}: uy_surface = {uy:0.####} mm {LogTag}"));
         }
 
         var casesPath = Path.Combine(resultsDir, "cases.json");
@@ -128,27 +128,16 @@ public static class SolveAllCasesCsharpSolve
             ["target"] = target,
             ["solver"] = SolverId,
             ["factors"] = facObj,
-            ["uy_surface_mm"] = 0.0,
         };
 
         var resultPath = Path.Combine(resultsDir, "result.json");
-        if (!File.Exists(resultPath)) return entry;
-        try
-        {
-            if (JsonNode.Parse(File.ReadAllText(resultPath)) is not JsonObject node)
-                return entry;
-            if (node["uy_surface_mm"] != null)
-                entry["uy_surface_mm"] = node["uy_surface_mm"]!.DeepClone();
-            else if (node["uy_surface_m"] != null)
-                entry["uy_surface_mm"] = node["uy_surface_m"]!.GetValue<double>() * 1000.0;
-            if (node["applied_Fx"] != null) entry["applied_Fx"] = node["applied_Fx"]!.DeepClone();
-            if (node["applied_Fy"] != null) entry["applied_Fy"] = node["applied_Fy"]!.DeepClone();
-            if (node["disp"] != null) entry["disp"] = node["disp"]!.DeepClone();
-        }
-        catch
-        {
-            /* keep defaults */
-        }
+        if (JsonNode.Parse(File.ReadAllText(resultPath)) is not JsonObject node)
+            throw new InvalidDataException(Loc.Get("Err.NoResultFile"));
+        foreach (var key in new[] { "uy_surface_mm", "applied_Fx", "applied_Fy", "reaction_Rx", "reaction_Ry",
+                     "spring_Rx", "spring_Ry", "spring_max_def_m", "disp", "srm_coupled", "Fs" })
+            if (node[key] is { } value) entry[key] = value.DeepClone();
+        if (entry["uy_surface_mm"] == null && node["uy_surface_m"] is { } meters)
+            entry["uy_surface_mm"] = meters.GetValue<double>() * 1000.0;
         return entry;
     }
 }

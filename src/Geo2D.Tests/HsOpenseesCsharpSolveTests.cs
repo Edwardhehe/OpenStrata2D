@@ -446,7 +446,8 @@ public class HsOpenseesCsharpSolveTests
             var res = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "result.json")))!.AsObject();
             Assert.Equal("csharp-tcl-hs", res["solver"]!.GetValue<string>());
             Assert.False(res["k0_ic"]!.GetValue<bool>());
-            Assert.Equal(0.0, res["spring_Rx"]!.GetValue<double>());
+            Assert.False(res.ContainsKey("spring_Rx"));
+            Assert.False(res.ContainsKey("reaction_Ry"));
             var post = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "post.json")))!.AsObject();
             Assert.Equal("all", post["main"]!.GetValue<string>());
             Assert.NotNull(post["targets"]!["all"]);

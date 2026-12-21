@@ -263,8 +263,10 @@ public partial class MainViewModel
             case "allcases": SolveAllCases = arg != "off"; return true;
             case "lc": SetMeshSize(D(arg)); return true;
             case "eltype": SetElementType(arg); return true;
-            case "mesh": await MeshAsync(); return true;
-            case "solve": await SolveAsync(); return true;
+            case "mesh":
+            case "solve":
+                await RunRequestedAnalysisAsync(cmd == "mesh", cmd == "solve");
+                return true;
             case "window": ShowWindow?.Invoke(arg); return true;
             case "expect-log":
             {

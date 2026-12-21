@@ -396,7 +396,7 @@ public static class TclConstraints
                 $"地面弹簧材料号 {matTag} 已接近 {MatTagLimit}，停止分配。");
     }
 
-    /// <summary>把边界警告写成求解日志里可见的 puts。文案不含引号。</summary>
+    /// <summary>边界警告可能含有用户输入的名称，按单行字面文本写入求解日志。</summary>
     public static void EmitWarnings(StringBuilder sb, IEnumerable<string>? warnings)
     {
         ArgumentNullException.ThrowIfNull(sb);
@@ -404,7 +404,7 @@ public static class TclConstraints
         foreach (var w in warnings)
         {
             if (string.IsNullOrWhiteSpace(w)) continue;
-            var line = w.Replace("\"", "'", StringComparison.Ordinal);
+            var line = TclResultDump.EscapeLabel(w);
             sb.AppendLine($"puts \"WARNING: {line}\"");
         }
     }

@@ -1,13 +1,9 @@
 wipe
 model basic -ndm 2 -ndf 2
 puts "GEOSTATIC gravity fallback=material"
-nDMaterial ElasticIsotropic 100001 30000000 0.3 1800
-nDMaterial InitialStateAnalysisWrapper 1 100001 2
-puts {ISA_WRAP mat=1 base=100001}
+nDMaterial ElasticIsotropic 1 30000000 0.3 1800
 timeSeries Linear 1
-puts "STAGE_BEGIN=0:初始"
-InitialStateAnalysis on
-puts {ISA_ON stage0}
+puts "STAGE_BEGIN=0:\u521d\u59cb"
 node 1 0 0
 fix 1 1 1
 node 2 1 0
@@ -103,10 +99,10 @@ foreach e [getEleTags] {
 }
 close $fp
 puts PLASTIC_FILE_OK
-InitialStateAnalysis off
-puts {ISA_OFF stage0 keep stress u=0}
+foreach n [getNodeTags] { set _geoUx($n) [nodeDisp $n 1]; set _geoUy($n) [nodeDisp $n 2] }
+puts {GRAVITY_DISP_BASELINE}
 puts STAGE_END=0
-puts "STAGE_BEGIN=1:后续"
+puts "STAGE_BEGIN=1:\u540e\u7eed"
 remove loadPattern 1
 timeSeries Constant 2201
 pattern Plain 2 2201 {
@@ -133,8 +129,8 @@ flush stderr
 if {$ok != 0} { exit $ok }
 set fp [open "stage_1_disp.out" w]
 foreach n [getNodeTags] {
-  set _ux [nodeDisp $n 1]
-  set _uy [nodeDisp $n 2]
+  set _ux [expr {[info exists _geoUx($n)] ? [nodeDisp $n 1] - $_geoUx($n) : [nodeDisp $n 1]}]
+  set _uy [expr {[info exists _geoUy($n)] ? [nodeDisp $n 2] - $_geoUy($n) : [nodeDisp $n 2]}]
   puts $fp "$n $_ux $_uy"
 }
 close $fp
@@ -186,5 +182,29 @@ foreach e [getEleTags] {
 close $fp
 puts PLASTIC_FILE_OK
 puts STAGE_END=1
+reactions
+set rx 0.0
+set ry 0.0
+set sx 0.0
+set sy 0.0
+set maxDef 0.0
+set _supports [dict create]
+foreach n [lsort -integer -unique [getFixedNodes]] {
+  foreach d [getFixedDOFs $n] {
+    if {$d ni {1 2}} continue
+    dict set _supports [list $n $d] 1
+    foreach slave [getConstrainedNodes $n] {
+      if {$d in [getConstrainedDOFs $slave $n $d]} {
+        dict set _supports [list $slave $d] 1
+      }
+    }
+  }
+}
+foreach nd [dict keys $_supports] {
+  lassign $nd n d
+  if {$d == 1} {set rx [expr {$rx + [nodeReaction $n 1]}]}
+  if {$d == 2} {set ry [expr {$ry + [nodeReaction $n 2]}]}
+}
+puts "SUPPORT_REACTIONS $rx $ry $sx $sy $maxDef"
 puts STAGED_OK
 exit 0

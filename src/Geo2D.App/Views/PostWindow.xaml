@@ -184,6 +184,12 @@
           <TextBox Text="{Binding ExportInfo, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MinHeight="120"/>
         </StackPanel>
       </TabItem>
+      <TabItem Header="{DynamicResource Post.Tab.Contact}">
+        <DockPanel Margin="4">
+          <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{DynamicResource Post.Contact.Hint}" Margin="0,0,0,4"/>
+          <ListBox ItemsSource="{Binding ContactRows}"/>
+        </DockPanel>
+      </TabItem>
     </TabControl>
   </DockPanel>
 </Window>

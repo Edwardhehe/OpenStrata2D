@@ -73,13 +73,14 @@ public class SolveAllCasesCsharpSolveTests
     {
         var p = MiniElasticTwoCases();
         var c2 = SolveAllCasesCsharpSolve.CloneForTarget(p, "case:2");
-        Assert.Equal("all", c2.SolveTarget);
+        Assert.Equal("case:2", c2.SolveTarget);
         Assert.DoesNotContain(c2.Loads, l => l.CaseId == 1);
         Assert.Contains(c2.Loads, l => l.CaseId == 2 && l.Q1 == -20e3);
         Assert.Contains(c2.Constraints, c => c.Type == "fixed");
         Assert.Contains(c2.Constraints, c => c.Type == "disp" && c.Ux == 0.01);
 
         var cb = SolveAllCasesCsharpSolve.CloneForTarget(p, "combo:1");
+        Assert.Equal("combo:1", cb.SolveTarget);
         var q = cb.Loads.Single(l => l.CaseId == 2);
         Assert.Equal(-30e3, q.Q1); // 20e3 * 1.5
         var g = cb.Loads.Single(l => l.CaseId == 1);

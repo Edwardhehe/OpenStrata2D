@@ -54,7 +54,7 @@ public class UiCompactWindowWidthsTests
             ["SizeControlWindow.xaml"] = (360, 480, 320, 420),
             ["MaterialEditorWindow.xaml"] = (360, 480, 320, 420),
             ["FacePropWindow.xaml"] = (360, 480, 300, 400),
-            ["LinePropWindow.xaml"] = (360, 480, 320, 420),
+            ["LinePropWindow.xaml"] = (500, 500, 440, 440),
             ["SectionEditorWindow.xaml"] = (360, 480, 320, 420),
             ["PostWindow.xaml"] = (360, 480, 320, 420),
             ["NewProjectWindow.xaml"] = (360, 480, 320, 420),

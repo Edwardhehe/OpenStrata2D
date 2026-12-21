@@ -10,6 +10,24 @@ public static class PostQuery
     public static long NearestNode(PostData d, double x, double y) =>
         d.Nodes.MinBy(kv => (kv.Value.X - x) * (kv.Value.X - x) + (kv.Value.Y - y) * (kv.Value.Y - y)).Key;
 
+    /// <summary>查询和光标仅使用当前目标有结果的节点，排除开挖移除的单元和缺失数据。</summary>
+    internal static long? NearestResultNode(PostData d, PostTarget t, double x, double y)
+    {
+        var live = t.Inactive.Count == 0 ? null : d.Cells.SelectMany(c => c.Conn).ToHashSet();
+        long? nearest = null;
+        var best = double.PositiveInfinity;
+        foreach (var (n, p) in d.Nodes)
+        {
+            if (live != null && !live.Contains(n)) continue;
+            if (t.IsSeepage ? !t.Head.ContainsKey(n) : !t.Disp.ContainsKey(n)) continue;
+            var distance = (p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y);
+            if (distance >= best) continue;
+            nearest = n;
+            best = distance;
+        }
+        return nearest;
+    }
+
     /// <summary>包含 (x,y) 的单元（tag, region），无则 null。</summary>
     public static (long Tag, long Region)? FindCell(PostData d, double x, double y)
     {
@@ -30,8 +48,9 @@ public static class PostQuery
     {
         if (t.IsSeepage) return DescribeSeepage(d, t, x, y, q);
         var sb = new StringBuilder();
-        var n = NearestNode(d, x, y); var p = d.Nodes[n];
-        var u = t.Disp.GetValueOrDefault(n);
+        if (NearestResultNode(d, t, x, y) is not long n) return Loc.Get("Post.Query.Miss");
+        var p = d.Nodes[n];
+        var u = t.Disp[n];
         sb.AppendLine(Loc.Get("Post.Query.Click", x, y, t.Name));
         sb.AppendLine(Loc.Get("Post.Query.Node",
             n, p.X, p.Y, u.Ux * 1000, u.Uy * 1000, Math.Sqrt(u.Ux * u.Ux + u.Uy * u.Uy) * 1000));
@@ -48,7 +67,29 @@ public static class PostQuery
                 sb.AppendLine(Loc.Get("Post.Query.Yield", gs.Count(g => g.Yielded), gs.Count, gs.Max(g => g.Yield ?? -1)));
         }
         else sb.AppendLine(Loc.Get("Post.Query.Miss"));
+        AppendContact(sb, d, t, x, y, n);
         return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>拾取点靠近接触样本时写出接触力，不只靠重合节点。</summary>
+    private static void AppendContact(StringBuilder sb, PostData d, PostTarget t, double x, double y, long node)
+    {
+        if (t.Contacts.Count == 0) return;
+        ContactSample? best = null;
+        var bestD = double.MaxValue;
+        foreach (var c in t.Contacts)
+        {
+            var d2 = (c.X - x) * (c.X - x) + (c.Y - y) * (c.Y - y);
+            if (d2 < bestD) { bestD = d2; best = c; }
+        }
+        if (best == null || !d.Nodes.TryGetValue(node, out var p)) return;
+        var nodeD = (p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y);
+        if (bestD > nodeD + 1e-8 && bestD > 0.05 * 0.05) return;
+        sb.AppendLine(Loc.Get("Post.Contact.Query",
+            best.Tag,
+            ContactPost.FnPerMetre(best).ToString("G4", CultureInfo.InvariantCulture),
+            ContactPost.FtPerMetre(best).ToString("G4", CultureInfo.InvariantCulture),
+            ContactPost.OpeningMm(best).ToString("G4", CultureInfo.InvariantCulture)));
     }
 
 
@@ -56,8 +97,9 @@ public static class PostQuery
     public static string DescribeSeepage(PostData d, PostTarget t, double x, double y, PostQuantity q)
     {
         var sb = new StringBuilder();
-        var n = NearestNode(d, x, y); var p = d.Nodes[n];
-        var h = t.Head.GetValueOrDefault(n);
+        if (NearestResultNode(d, t, x, y) is not long n) return Loc.Get("Post.Query.Miss");
+        var p = d.Nodes[n];
+        var h = t.Head[n];
         var hp = t.PressureHead.TryGetValue(n, out var hp0) ? hp0 : Math.Max(0, h - p.Y);
         var u = t.PoreSeep.GetValueOrDefault(n);
         sb.AppendLine(Loc.Get("Post.Query.Click", x, y, t.Name));

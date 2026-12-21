@@ -32,8 +32,19 @@ public sealed class StructTemplate
     public double? K { get; set; }
     /// <summary>锚杆自由段长度（自锚头起）。</summary>
     public double? FreeLength { get; set; }
-    /// <summary>桩/墙与土的连接：bonded 完全粘结（默认 equalDOF）；spring 为 p-y 弹簧（K = 节点水平刚度 N/m）。</summary>
+    /// <summary>
+    /// 桩/墙/梁与土的连接：bonded 完全粘结（默认 equalDOF）；spring 为 p-y 弹簧（K = 节点水平刚度 N/m）；
+    /// contact 为零厚度墙土接触（μ、Kn、Kt，不复用 K）。
+    /// </summary>
     public string Interface { get; set; } = "bonded";
+    /// <summary>接触摩擦系数 μ。空则求解用默认 0.4。打开对话框不写回。</summary>
+    public double? ContactMu { get; set; }
+    /// <summary>接触法向分布刚度 Kn，N/m³。空则求解用 1e9（界面 1e6 kN/m³）。</summary>
+    public double? ContactKn { get; set; }
+    /// <summary>接触切向分布刚度 Kt，N/m³。空则求解用 Kn 默认的 1/10。</summary>
+    public double? ContactKt { get; set; }
+    /// <summary>初应力步（K0 或自重）忽略摩擦。空则求解当作勾选。</summary>
+    public bool? ContactIgnoreFrictionInit { get; set; }
     /// <summary>显示色 #RRGGBB。模型树色点和构件线用同一值；空则按列表序自动分配并落库。</summary>
     public string? ColorHex { get; set; }
 }

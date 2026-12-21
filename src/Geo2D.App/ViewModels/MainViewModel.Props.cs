@@ -124,6 +124,12 @@ public partial class MainViewModel
                 tpl.MaterialId = draftedTpl.MaterialId;
                 tpl.E = draftedTpl.E;
                 tpl.D = null;
+                tpl.Interface = draftedTpl.Interface;
+                if (draftedTpl.K is double springK) tpl.K = springK;
+                tpl.ContactMu = draftedTpl.ContactMu;
+                tpl.ContactKn = draftedTpl.ContactKn;
+                tpl.ContactKt = draftedTpl.ContactKt;
+                tpl.ContactIgnoreFrictionInit = draftedTpl.ContactIgnoreFrictionInit;
                 tpl.ColorHex = string.IsNullOrWhiteSpace(editor.ColorHex) ? tpl.ColorHex : editor.ColorHex;
                 PropertyListService.SyncLinePropMaterial(tpl, Materials);
             }
@@ -299,6 +305,12 @@ public partial class MainViewModel
             t.MaterialId = tpl.MaterialId;
             t.E = tpl.E;
             t.D = null;
+            t.Interface = tpl.Interface;
+            if (tpl.K is double springK) t.K = springK;
+            t.ContactMu = tpl.ContactMu;
+            t.ContactKn = tpl.ContactKn;
+            t.ContactKt = tpl.ContactKt;
+            t.ContactIgnoreFrictionInit = tpl.ContactIgnoreFrictionInit;
             // 1D 构件经 TemplateId 实时读模板；同步模板 E 快照，保证 Equivalent/导出立即用新材料
             PropertyListService.SyncLinePropMaterial(t, Materials);
             ApplyEdits();

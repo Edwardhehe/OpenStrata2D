@@ -25,8 +25,9 @@ mesh/*
 !examples/**/mesh/*.geo
 !examples/**/mesh/mesh_info.txt
 
-# examples：保留对标用的小文件（md/png/csv/txt），算例生成的 vtu/msh 不入库
+# examples：保留对标用的小文件（md/png/csv/txt），算例生成的 vtu/msh 与 out/ 不入库
 examples/*/results/*.vtu
+examples/**/out/
 
 # ---- 测试工程（由 GUI/命令行生成）
 projects/

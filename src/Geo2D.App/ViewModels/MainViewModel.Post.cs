@@ -37,7 +37,7 @@ public partial class MainViewModel
             if (!Headless) System.Windows.MessageBox.Show(Loc.Get("Dlg.NeedProject"), Loc.Get("App.Name"));
             return;
         }
-        if (Post.Data == null) Post.Load(Project.ProjectPath);
+        if (Post.Data == null) LoadPostResults();
         if (Post.Data == null)
         {
             if (!Headless) System.Windows.MessageBox.Show(Loc.Get("Post.NoResult"), Loc.Get("App.Name"));
@@ -55,7 +55,13 @@ public partial class MainViewModel
     {
         if (Project == null) return;
         try { Post.Load(Project.ProjectPath); if (Post.Data != null) AppendLog("[post] " + Post.Info); }
-        catch (Exception ex) { AppendLog("[post][warn] 读取 post.json 失败：" + ex.Message); }
+        catch (Exception ex)
+        {
+            Post.ClearLoaded();
+            IsResultsLocked = false;
+            HasResultSession = false;
+            AppendLog("[post][warn] " + ex.Message);
+        }
     }
 
     /// <summary>命令行：--contour q --result t --stage seq|名称|#序号 --history 序列键 --levels n --range a b --deform s|auto</summary>

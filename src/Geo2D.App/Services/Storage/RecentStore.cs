@@ -123,5 +123,6 @@ public static class RecentStore
             File.WriteAllText(FilePath, json);
         }
         catch (IOException) { /* 忽略占用 */ }
+        catch (UnauthorizedAccessException) { /* 忽略只读或受限配置目录 */ }
     }
 }
