@@ -51,10 +51,10 @@ def run_build_mesh(params, work: Path):
     work.mkdir(parents=True, exist_ok=True)
     root = Path(__file__).resolve().parents[1]
     template = (root / "src" / "Geo2D.App" / "Scripts" / "mesh_only_template.py").read_text(encoding="utf-8")
-    script = template.replace("__MESH_PARAMS__", json.dumps(params, ensure_ascii=False))
     scripts = work / "scripts"
     scripts.mkdir(exist_ok=True)
-    (scripts / "geo2d_mesh.py").write_text(script, encoding="utf-8")
+    (scripts / "mesh_params.json").write_text(json.dumps(params, ensure_ascii=False), encoding="utf-8")
+    (scripts / "geo2d_mesh.py").write_text(template, encoding="utf-8")
     import subprocess
     py = sys.executable
     r = subprocess.run([py, str(scripts / "geo2d_mesh.py")], cwd=str(work), capture_output=True, text=True, encoding="utf-8", errors="replace")

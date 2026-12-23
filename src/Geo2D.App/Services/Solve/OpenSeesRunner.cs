@@ -178,8 +178,18 @@ public sealed class OpenSeesRunner
                 onLine?.Invoke(line);
             }
         }
-        proc.OutputDataReceived += (_, e) => Append(e.Data);
-        proc.ErrorDataReceived += (_, e) => Append(e.Data);
+        var outDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var errDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        proc.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data == null) outDone.TrySetResult();
+            else Append(e.Data);
+        };
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data == null) errDone.TrySetResult();
+            else Append(e.Data);
+        };
         ct.ThrowIfCancellationRequested();
         proc.Start();
         proc.BeginOutputReadLine();
@@ -192,6 +202,11 @@ public sealed class OpenSeesRunner
         try
         {
             await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await Task.WhenAll(outDone.Task, errDone.Task).WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+            }
+            catch (TimeoutException) { /* 排空超时仍用已收到的日志 */ }
         }
         catch (OperationCanceledException)
         {
@@ -202,7 +217,8 @@ public sealed class OpenSeesRunner
         }
         ct.ThrowIfCancellationRequested();
 
-        var output = sb.ToString();
+        string output;
+        lock (sb) { output = sb.ToString(); }
         var result = new RunResult { ExitCode = proc.ExitCode, Output = output, ExePath = exe, TclPath = tclPath };
         var missing = markers.Where(m => !result.HasMarker(m)).ToList();
         if (missing.Count > 0)

@@ -80,8 +80,6 @@ public static class StagedSeepageCoupling
             UsedDefaultK = full.UsedDefaultK
         };
         (input.ConvTest, input.ConvTol, input.ConvIter) = TclConvergence.Read(project);
-        foreach (var (n, pt) in full.Points)
-            input.Points[n] = pt;
         foreach (var (rid, k) in full.RegionK)
             input.RegionK[rid] = k;
 
@@ -92,22 +90,20 @@ public static class StagedSeepageCoupling
         }
         if (input.Cells.Count == 0) return null;
 
+        var activeNodes = input.Cells.SelectMany(c => c.Conn).ToHashSet();
+        foreach (var n in activeNodes)
+        {
+            if (full.Points.TryGetValue(n, out var pt))
+                input.Points[n] = pt;
+        }
+
         // 阶段水位自由边界（覆盖全网区域水位）
         foreach (var (n, h) in BuildFreeBoundaryHeads(input, waterReg ?? new Dictionary<long, RegionWater>()))
             input.Heads[n] = h;
 
-        // 显式渗流 BC：并入激活节点上的全网水头
-        var activeNodes = new HashSet<int>();
-        foreach (var (_, conn, _) in input.Cells)
-            foreach (var n in conn) activeNodes.Add(n);
+        // 显式渗流 BC 覆盖自由边界，不整表拷贝全网 Heads（否则会把阶段水位冲掉）。
         if (project.SeepageBcs.Count > 0)
-        {
-            foreach (var (n, h) in full.Heads)
-            {
-                if (activeNodes.Contains(n))
-                    input.Heads[n] = h;
-            }
-        }
+            TclSeepageSteadyWriter.ApplyExplicitBcs(input, project, mesh, project.SeepageBcs, activeNodes);
 
         return input.Heads.Count >= 2 ? input : null;
     }
@@ -219,7 +215,7 @@ public static class StagedSeepageCoupling
                 loadsFy[c] = loadsFy.GetValueOrDefault(c) + dfy;
         }
 
-        ApplyWaterJumps(points, allCells, activeElements, loadsFx, loadsFy, waterReg, thickness);
+        ApplyWaterJumps(points, allCells, activeElements, loadsFx, loadsFy, waterReg, thickness, g);
     }
 
     /// <summary>对齐 model_template.water_jumps（区域水位差 → 边界一致节点力）。</summary>
@@ -230,7 +226,8 @@ public static class StagedSeepageCoupling
         Dictionary<int, double> loadsFx,
         Dictionary<int, double> loadsFy,
         IReadOnlyDictionary<long, RegionWater> waterReg,
-        double thickness)
+        double thickness,
+        double g = 9.81)
     {
         ArgumentNullException.ThrowIfNull(points);
         ArgumentNullException.ThrowIfNull(allCells);
@@ -308,8 +305,9 @@ public static class StagedSeepageCoupling
                 h2 ??= ym;
                 if (Math.Abs(h1.Value - h2.Value) < 1e-12) continue;
 
-                var u1 = GammaW * Math.Max(0.0, h1.Value - ym);
-                var u2 = GammaW * Math.Max(0.0, h2.Value - ym);
+                var gammaW = RhoW * (g > 0 && double.IsFinite(g) ? g : 9.81);
+                var u1 = gammaW * Math.Max(0.0, h1.Value - ym);
+                var u2 = gammaW * Math.Max(0.0, h2.Value - ym);
                 var du = (u1 - u2) * thickness;
                 var fx = du * nx * L * 0.5;
                 var fy = du * ny * L * 0.5;
@@ -368,7 +366,17 @@ public static class StagedSeepageCoupling
         var wet = false;
         if (seepHeads is { Count: > 0 })
         {
-            if (InterpHead(seepHeads, points, activeCells, xc, yc) is double hv && hv > yc)
+            double sum = 0;
+            var nHead = 0;
+            foreach (var c in conn)
+            {
+                if (!seepHeads.TryGetValue(c, out var hvn)) continue;
+                sum += hvn;
+                nHead++;
+            }
+            if (nHead == conn.Count && sum / nHead > yc)
+                wet = true;
+            else if (nHead < conn.Count && InterpHead(seepHeads, points, activeCells, xc, yc) is double hv && hv > yc)
                 wet = true;
         }
         else if (HeadOf(waterReg, rid, xc) is double wt && yc < wt)
@@ -390,16 +398,10 @@ public static class StagedSeepageCoupling
         {
             if (conn.Count < 3) continue;
             if (conn.Any(c => !seepHeads.ContainsKey(c))) continue;
-            var (x1, y1) = points[conn[0]];
-            var (x2, y2) = points[conn[1]];
-            var (x3, y3) = points[conn[2]];
-            var den = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3);
-            if (Math.Abs(den) < 1e-18) continue;
-            var l1 = ((y2 - y3) * (x - x3) + (x3 - x2) * (y - y3)) / den;
-            var l2 = ((y3 - y1) * (x - x3) + (x1 - x3) * (y - y3)) / den;
-            var l3 = 1 - l1 - l2;
-            if (l1 < -1e-8 || l2 < -1e-8 || l3 < -1e-8) continue;
-            return l1 * seepHeads[conn[0]] + l2 * seepHeads[conn[1]] + l3 * seepHeads[conn[2]];
+            if (TryTriHead(seepHeads, points, conn[0], conn[1], conn[2], x, y) is double hTri)
+                return hTri;
+            if (conn.Count >= 4 && TryTriHead(seepHeads, points, conn[0], conn[2], conn[3], x, y) is double hQuad)
+                return hQuad;
         }
 
         double? best = null;
@@ -411,6 +413,24 @@ public static class StagedSeepageCoupling
             if (d < bestD) { bestD = d; best = h; }
         }
         return best;
+    }
+
+    /// <summary>三角形内线性插值总水头；点在三角形外则返回 null。</summary>
+    private static double? TryTriHead(
+        IReadOnlyDictionary<int, double> seepHeads,
+        IReadOnlyDictionary<int, (double X, double Y)> points,
+        int n1, int n2, int n3,
+        double x, double y)
+    {
+        if (!points.TryGetValue(n1, out var p1) || !points.TryGetValue(n2, out var p2) || !points.TryGetValue(n3, out var p3))
+            return null;
+        var den = (p2.Y - p3.Y) * (p1.X - p3.X) + (p3.X - p2.X) * (p1.Y - p3.Y);
+        if (Math.Abs(den) < 1e-18) return null;
+        var l1 = ((p2.Y - p3.Y) * (x - p3.X) + (p3.X - p2.X) * (y - p3.Y)) / den;
+        var l2 = ((p3.Y - p1.Y) * (x - p3.X) + (p1.X - p3.X) * (y - p3.Y)) / den;
+        var l3 = 1 - l1 - l2;
+        if (l1 < -1e-8 || l2 < -1e-8 || l3 < -1e-8) return null;
+        return l1 * seepHeads[n1] + l2 * seepHeads[n2] + l3 * seepHeads[n3];
     }
 
     public static double PolyArea(IReadOnlyList<(double X, double Y)> pts)

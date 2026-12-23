@@ -298,7 +298,7 @@ public sealed class FaceService
                 return k == "region" && id == hostId;
             }).ToList();
             var hostEmbed = p.EmbeddedLines.Where(e => e.RegionId == hostId).ToList();
-            var stageHits = p.Stages.SelectMany(s => s.Items.Where(i => i.Kind == "region" && i.TargetId == hostId).Select(i => (s, i))).ToList();
+            var stageHits = p.Stages.SelectMany(s => s.Items.Where(i => IsRegionTargetKind(i.Kind) && i.TargetId == hostId).Select(i => (s, i))).ToList();
 
             // 删除宿主
             p.Loops.RemoveAll(l => l.RegionId == hostId);
@@ -310,7 +310,9 @@ public sealed class FaceService
             var created = new List<RegionModel>();
             foreach (var f in faces.OrderByDescending(x => x.OuterArea))
             {
-                var name = faces.Count == 1 ? host.Name : $"{host.Name}_{++k}";
+                var name = faces.Count == 1
+                    ? host.Name
+                    : NameUtil.UniqueName($"{host.Name}_{++k}", p.Regions.Select(q => q.Name));
                 var r = _geo.AddLoopRegion(p, name, host.MaterialId, f.Outer.Select(d => d.Signed).ToList());
                 r.MeshLc = host.MeshLc; r.MeshElement = host.MeshElement; r.MeshGroup = host.MeshGroup; r.Layer = host.Layer; r.FacePropId = host.FacePropId; r.MaterialId = host.MaterialId;
                 r.WaterTableY = host.WaterTableY; r.WaterLineJson = host.WaterLineJson; r.Notes = host.Notes;
@@ -323,7 +325,9 @@ public sealed class FaceService
                 {
                     var n = System.Text.Json.JsonSerializer.Deserialize<LoadModel>(System.Text.Json.JsonSerializer.Serialize(src))!;
                     n.Id = GeometryService.NextId(p.Loads.Select(x => x.Id));
-                    n.Target = $"R{r.Id}"; n.Name = created.Count == 1 ? src.Name : $"{src.Name}@{r.Name}";
+                    n.Target = $"R{r.Id}";
+                    n.RegionId = r.Id;
+                    n.Name = NameUtil.UniqueName(created.Count == 1 ? src.Name : $"{src.Name}@{r.Name}", p.Loads.Select(x => x.Name));
                     p.Loads.Add(n);
                 }
             p.Loads.RemoveAll(l => hostLoads.Contains(l));
@@ -345,7 +349,7 @@ public sealed class FaceService
             // 阶段 region 项：扩展为各新面
             foreach (var (s, it) in stageHits)
                 foreach (var r in created)
-                    s.Items.Add(new StageItemModel { StageId = s.Id, Kind = "region", TargetId = r.Id, TargetName = r.Name, Action = it.Action, Value = it.Value, Data = it.Data });
+                    s.Items.Add(new StageItemModel { StageId = s.Id, Kind = it.Kind, TargetId = r.Id, TargetName = r.Name, Action = it.Action, Value = it.Value, Data = it.Data });
             splitRegs++;
         }
 
@@ -354,4 +358,8 @@ public sealed class FaceService
             : Loc.Get("Face.SplitOk", splitRegs, newFaces) + (split > 0 ? Loc.Get("Face.SplitN", split) : "");
         return new(splitRegs, newFaces, split, newIds, msg);
     }
+
+    /// <summary>施工阶段里以区域为对象的条目。</summary>
+    internal static bool IsRegionTargetKind(string? kind) =>
+        kind is "region" or "water" or "change_mat" or "mat";
 }

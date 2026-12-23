@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Geo2D.App.Models;
 
 namespace Geo2D.App.Services;
@@ -19,9 +18,6 @@ public static class TclNodalLoads
 {
     /// <summary>默认 γw = ρw·g = 1000×9.81（与 SeepageCsharpSolve.GammaW / 胖脚本一致）。</summary>
     public const double DefaultGammaW = 9810.0;
-
-    private static readonly Regex TargetTok =
-        new(@"^\s*([A-Za-z*]+)\s*(\d*)\s*$", RegexOptions.Compiled);
 
     /// <summary>本步 C# Tcl 已支持的荷载类型（含原有自重/体力）。</summary>
     public static bool IsSupportedType(string? type)
@@ -164,7 +160,8 @@ public static class TclNodalLoads
         IReadOnlyList<(int Tag, IReadOnlyList<int> Conn, long RegionId)> cells,
         double thickness,
         IReadOnlyCollection<int>? activeElementTags = null,
-        IReadOnlyCollection<long>? onlyLoadIds = null)
+        IReadOnlyCollection<long>? onlyLoadIds = null,
+        bool includePointForces = true)
     {
         ArgumentNullException.ThrowIfNull(loadsFx);
         ArgumentNullException.ThrowIfNull(loadsFy);
@@ -212,10 +209,33 @@ public static class TclNodalLoads
                     ? "edge_pressure" : typ;
                 ApplyEdgeOrHydro(loadsFx, loadsFy, ld, edgeTyp, esegs, owner, points, geoPts, geoEdges, thickness);
             }
-            else if (typ.Equals("point_force", StringComparison.OrdinalIgnoreCase))
+            else if (includePointForces && typ.Equals("point_force", StringComparison.OrdinalIgnoreCase))
             {
                 ApplyPointForce(loadsFx, loadsFy, ld, project, mesh, points);
             }
+        }
+    }
+
+    /// <summary>只累计 point_force，供接触对分后单独均分。</summary>
+    public static void ApplyPointForces(
+        IDictionary<int, double> loadsFx,
+        IDictionary<int, double> loadsFy,
+        ProjectData project,
+        MeshTablesData mesh,
+        IReadOnlyDictionary<int, (double X, double Y)> points,
+        IReadOnlyCollection<long>? onlyLoadIds = null)
+    {
+        ArgumentNullException.ThrowIfNull(loadsFx);
+        ArgumentNullException.ThrowIfNull(loadsFy);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(mesh);
+        ArgumentNullException.ThrowIfNull(points);
+        if (onlyLoadIds is not null && onlyLoadIds.Count == 0) return;
+        foreach (var ld in project.Loads ?? Enumerable.Empty<LoadModel>())
+        {
+            if (onlyLoadIds is not null && !onlyLoadIds.Contains(ld.Id)) continue;
+            if (!(ld.Type ?? "").Trim().Equals("point_force", StringComparison.OrdinalIgnoreCase)) continue;
+            ApplyPointForce(loadsFx, loadsFy, ld, project, mesh, points);
         }
     }
 
@@ -585,20 +605,28 @@ public static class TclNodalLoads
         return ids;
     }
 
+    /// <summary>
+    /// 拆多目标并映射回 Tcl 路径使用的字母种类（E/P/N/R/BOX/*）。
+    /// 分隔符沿用 <see cref="ProjectDbService.ParseTargets"/>。
+    /// </summary>
     private static List<(string Kind, long? Id)> ParseTargets(string? target)
     {
         var list = new List<(string, long?)>();
         if (string.IsNullOrWhiteSpace(target)) return list;
-        foreach (var part in target.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var (kind, id) in ProjectDbService.ParseTargets(target))
         {
-            var m = TargetTok.Match(part);
-            if (!m.Success) continue;
-            var kind = m.Groups[1].Value;
-            long? id = null;
-            if (m.Groups[2].Success && m.Groups[2].Value.Length > 0
-                && long.TryParse(m.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v))
-                id = v;
-            list.Add((kind, id));
+            var letter = kind switch
+            {
+                "edge" => "E",
+                "point" => "P",
+                "node" => "N",
+                "region" => "R",
+                "struct" => "S",
+                "box" => "BOX",
+                "all" => "*",
+                _ => kind,
+            };
+            list.Add((letter, id));
         }
         return list;
     }

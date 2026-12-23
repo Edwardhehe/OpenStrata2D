@@ -198,7 +198,7 @@ public sealed class ScriptGenerator
     /// <summary>剖分薄脚本文件名（相对工程 scripts/）。</summary>
     public const string MeshScriptName = "geo2d_mesh.py";
 
-    /// <summary>旁路剖分参数 JSON（与薄脚本同目录，便于检视；薄脚本仍以嵌入 __MESH_PARAMS__ 为准）。</summary>
+    /// <summary>剖分参数 JSON（与薄脚本同目录；薄脚本只读这份文件，不再把 JSON 嵌进 Python 源码）。</summary>
     public const string MeshParamsFileName = "mesh_params.json";
 
     /// <summary>
@@ -286,16 +286,13 @@ public sealed class ScriptGenerator
         ArgumentNullException.ThrowIfNull(p);
         var root = MeshParamsJson(p);
         var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        var template = LoadMeshTemplate();
-        if (!template.Contains("__MESH_PARAMS__", StringComparison.Ordinal))
-            throw new InvalidOperationException("mesh_only_template.py missing __MESH_PARAMS__ marker");
-        var script = template.Replace("__MESH_PARAMS__", json);
+        var script = LoadMeshTemplate();
 
         var dir = Path.Combine(p.ProjectPath, "scripts");
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, MeshScriptName);
-        File.WriteAllText(path, script, new System.Text.UTF8Encoding(false));
         File.WriteAllText(Path.Combine(dir, MeshParamsFileName), json, new System.Text.UTF8Encoding(false));
+        File.WriteAllText(path, script, new System.Text.UTF8Encoding(false));
         return path;
     }
 

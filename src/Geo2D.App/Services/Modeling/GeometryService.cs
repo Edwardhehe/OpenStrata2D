@@ -54,7 +54,13 @@ public sealed class GeometryService
 
     public RegionModel AddLoopRegion(ProjectData p, string name, long? materialId, List<long> outer)
     {
-        var r = new RegionModel { Id = NextId(p.Regions.Select(q => q.Id)), Name = name, MaterialId = materialId, GeomType = "loops" };
+        var r = new RegionModel
+        {
+            Id = NextId(p.Regions.Select(q => q.Id)),
+            Name = NameUtil.UniqueName(name, p.Regions.Select(q => q.Name)),
+            MaterialId = materialId,
+            GeomType = "loops"
+        };
         p.Regions.Add(r);
         SetLoop(p, r.Id, "outer", 0, outer);
         return r;

@@ -80,7 +80,9 @@ public static class ContactMesh
     }
 
     /// <summary>
-    /// 边界边上的节点力对半抄到重合节点。自重在单元体力上，对分改连通性后已经落到各自节点，这里不再加。
+    /// 未指定侧别的点荷载若落在对分裂点上，对半抄到重合节点。
+    /// 边压 / 堆载 / 静水已按 <c>EdgeSegs</c> 落到真实侧节点，不再对半。
+    /// 自重在单元体力上，对分改连通性后已经落到各自节点。
     /// </summary>
     public static void HalveBoundaryLoads(
         ContactModel model,
@@ -88,16 +90,10 @@ public static class ContactMesh
         IDictionary<int, double> fx,
         IDictionary<int, double> fy)
     {
+        _ = mesh;
         if (model.Splits.Count == 0) return;
-        var boundary = new HashSet<int>();
-        foreach (var s in mesh.EdgeSegs)
-        {
-            boundary.Add(s.N1);
-            boundary.Add(s.N2);
-        }
         foreach (var sp in model.Splits)
         {
-            if (!boundary.Contains(sp.Original)) continue;
             if (fx.TryGetValue(sp.Original, out var x) && Math.Abs(x) > 0)
             {
                 fx[sp.Original] = x * 0.5;
@@ -111,6 +107,19 @@ public static class ContactMesh
                 fy[sp.Duplicate] = yd + y * 0.5;
             }
         }
+    }
+
+    /// <summary>把点荷载字典并入总节点力。</summary>
+    public static void MergeLoads(
+        IDictionary<int, double> fx,
+        IDictionary<int, double> fy,
+        IReadOnlyDictionary<int, double> addFx,
+        IReadOnlyDictionary<int, double> addFy)
+    {
+        foreach (var (n, v) in addFx)
+            fx[n] = fx.TryGetValue(n, out var cur) ? cur + v : v;
+        foreach (var (n, v) in addFy)
+            fy[n] = fy.TryGetValue(n, out var cur) ? cur + v : v;
     }
 
     private readonly record struct SplitResult(MeshTablesData Mesh, ContactModel Model);
@@ -292,8 +301,6 @@ public static class ContactMesh
                 var soil = node;
                 if ((side < 0) != reversed.Contains(node) && dupOf.TryGetValue(node, out var dup))
                     soil = dup;
-                else if (side < 0 && !dupOf.ContainsKey(node) && leftCount > 0 && rightCount > 0)
-                    continue;
                 if (side > 0 && leftCount == 0) continue;
                 if (side < 0 && rightCount == 0) continue;
                 if (!nodes.TryGetValue(node, out var xy)) continue;
@@ -325,6 +332,7 @@ public static class ContactMesh
             }
         }
 
+        var originalElems = mesh.Elements.Select(CloneElement).ToList();
         if (dupOf.Count > 0)
         {
             foreach (var e in elements)
@@ -340,10 +348,7 @@ public static class ContactMesh
         var outMesh = new MeshTablesData
         {
             Elements = elements,
-            EdgeSegs = mesh.EdgeSegs.Select(s => new MeshEdgeSegRow
-            {
-                Id = s.Id, N1 = s.N1, N2 = s.N2, GeoEdgeId = s.GeoEdgeId, Seq = s.Seq
-            }).ToList(),
+            EdgeSegs = RemapEdgeSegs(mesh, originalElems, wallEdges, dupOf, rightOf),
             Nodes = mesh.Nodes.Select(n => new MeshNodeRow { Id = n.Id, X = n.X, Y = n.Y }).ToList()
         };
         foreach (var sp in model.Splits)
@@ -479,6 +484,68 @@ public static class ContactMesh
             n++;
         }
         return n > 0 ? (sx / n, sy / n) : (0, 0);
+    }
+
+    /// <summary>
+    /// 对分后把边段改到真实侧节点。墙身边段保留左侧原节点，右侧重合点另补一段。
+    /// </summary>
+    private static List<MeshEdgeSegRow> RemapEdgeSegs(
+        MeshTablesData mesh,
+        IReadOnlyList<MeshElementRow> originalElems,
+        HashSet<(int, int)> wallEdges,
+        Dictionary<int, int> dupOf,
+        Dictionary<int, HashSet<int>> rightOf)
+    {
+        var owners = new Dictionary<(int, int), List<int>>();
+        foreach (var e in originalElems)
+        {
+            var ns = ElementNodes(e).ToList();
+            for (var i = 0; i < ns.Count; i++)
+            {
+                var key = EdgeKey(ns[i], ns[(i + 1) % ns.Count]);
+                if (!owners.TryGetValue(key, out var list))
+                    owners[key] = list = new List<int>();
+                list.Add(e.Id);
+            }
+        }
+
+        int MapEnd(int node, IReadOnlyList<int> host)
+        {
+            if (!dupOf.TryGetValue(node, out var dup)) return node;
+            if (!rightOf.TryGetValue(node, out var rights) || host.Count == 0) return node;
+            return host.All(rights.Contains) ? dup : node;
+        }
+
+        var segs = new List<MeshEdgeSegRow>();
+        var nextId = mesh.EdgeSegs.Count == 0 ? 1 : mesh.EdgeSegs.Max(s => s.Id) + 1;
+        foreach (var s in mesh.EdgeSegs)
+        {
+            var key = EdgeKey(s.N1, s.N2);
+            owners.TryGetValue(key, out var host);
+            host ??= new List<int>();
+            if (wallEdges.Contains(key))
+            {
+                segs.Add(new MeshEdgeSegRow { Id = s.Id, N1 = s.N1, N2 = s.N2, GeoEdgeId = s.GeoEdgeId, Seq = s.Seq });
+                if (dupOf.TryGetValue(s.N1, out var d1) && dupOf.TryGetValue(s.N2, out var d2))
+                {
+                    segs.Add(new MeshEdgeSegRow
+                    {
+                        Id = nextId++, N1 = d1, N2 = d2, GeoEdgeId = s.GeoEdgeId, Seq = s.Seq
+                    });
+                }
+                continue;
+            }
+
+            segs.Add(new MeshEdgeSegRow
+            {
+                Id = s.Id,
+                N1 = MapEnd(s.N1, host),
+                N2 = MapEnd(s.N2, host),
+                GeoEdgeId = s.GeoEdgeId,
+                Seq = s.Seq
+            });
+        }
+        return segs;
     }
 
     private static MeshElementRow CloneElement(MeshElementRow e) => new()

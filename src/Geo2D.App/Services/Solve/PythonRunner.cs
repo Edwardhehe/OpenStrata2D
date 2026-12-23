@@ -9,19 +9,27 @@ public sealed class PythonRunner
 {
     public static string? FindPython(string projectDir)
     {
+        _ = projectDir;
         var env = Environment.GetEnvironmentVariable("GEO2D_PYTHON");
         if (!string.IsNullOrWhiteSpace(env) && File.Exists(env))
             return env;
 
-        foreach (var start in new[] { projectDir, AppContext.BaseDirectory })
+        var root = Environment.GetEnvironmentVariable("GEO2D_ROOT");
+        if (!string.IsNullOrWhiteSpace(root))
         {
-            var dir = new DirectoryInfo(start);
-            for (int i = 0; i < 10 && dir != null; i++, dir = dir.Parent)
-            {
-                var cand = Path.Combine(dir.FullName, ".venv", "Scripts", "python.exe");
-                if (File.Exists(cand))
-                    return cand;
-            }
+            var fromRoot = Path.Combine(root, ".venv", "Scripts", "python.exe");
+            if (File.Exists(fromRoot))
+                return fromRoot;
+        }
+
+        var start = AppContext.BaseDirectory;
+        if (string.IsNullOrWhiteSpace(start)) return null;
+        var dir = new DirectoryInfo(start);
+        for (int i = 0; i < 10 && dir != null; i++, dir = dir.Parent)
+        {
+            var cand = Path.Combine(dir.FullName, ".venv", "Scripts", "python.exe");
+            if (File.Exists(cand))
+                return cand;
         }
         return null;
     }
@@ -46,8 +54,18 @@ public sealed class PythonRunner
         psi.Environment["PYTHONUTF8"] = "1";
 
         using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
-        proc.OutputDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
-        proc.ErrorDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
+        var outDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var errDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        proc.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data == null) outDone.TrySetResult();
+            else onLine(e.Data);
+        };
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data == null) errDone.TrySetResult();
+            else onLine(e.Data);
+        };
         proc.Start();
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
@@ -66,6 +84,11 @@ public sealed class PythonRunner
         try
         {
             await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await Task.WhenAll(outDone.Task, errDone.Task).WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+            }
+            catch (TimeoutException) { /* 排空超时仍返回退出码 */ }
         }
         catch (OperationCanceledException)
         {

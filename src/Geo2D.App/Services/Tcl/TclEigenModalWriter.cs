@@ -110,7 +110,9 @@ public sealed class TclEigenModalWriter
             {
                 foreach (var n in plan.Pins)
                 {
-                    if (!input.Points.ContainsKey(n) && !plan.Gen.ContainsKey(n)) continue;
+                    // GEN 节点尚未创建，且 ndf 可能为 3；交给 TclStructElems.Emit 在建点后按自由度施加。
+                    if (plan.Gen.ContainsKey(n)) continue;
+                    if (!input.Points.ContainsKey(n)) continue;
                     input.Fix[n] = (1, 1);
                 }
             }

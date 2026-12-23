@@ -317,6 +317,47 @@ public static class StagedSrmCoupling
         return p;
     }
 
+    /// <summary>
+    /// 用全网格包围盒把 Boundaries 固化成节点约束，再清掉试算工程的包围盒边界。
+    /// 开挖后子网格的新临空面不会被重新判成 left/right/top/bottom。
+    /// </summary>
+    public static void MaterializeBoxBoundaries(ProjectData trialProj, MeshTablesData fullMesh, MeshTablesData subMesh)
+    {
+        ArgumentNullException.ThrowIfNull(trialProj);
+        ArgumentNullException.ThrowIfNull(fullMesh);
+        ArgumentNullException.ThrowIfNull(subMesh);
+        if (trialProj.Boundaries.Count == 0) return;
+
+        var fullPts = fullMesh.Nodes.ToDictionary(n => n.Id, n => (n.X, n.Y));
+        var boxFix = new Dictionary<int, (int FixUx, int FixUy)>();
+        TclConstraints.ApplyBoxFixes(boxFix, fullPts, trialProj.Boundaries);
+        var remain = subMesh.Nodes.Select(n => n.Id).ToHashSet();
+        var groups = new Dictionary<(int Ux, int Uy), List<int>>();
+        foreach (var (n, f) in boxFix)
+        {
+            if (!remain.Contains(n)) continue;
+            if (f.FixUx == 0 && f.FixUy == 0) continue;
+            var key = (f.FixUx, f.FixUy);
+            if (!groups.TryGetValue(key, out var list))
+                groups[key] = list = new List<int>();
+            list.Add(n);
+        }
+
+        var nextId = trialProj.Constraints.Select(c => c.Id).DefaultIfEmpty(0).Max() + 1;
+        foreach (var ((ux, uy), nodes) in groups)
+        {
+            var typ = ux != 0 && uy != 0 ? "fixed" : ux != 0 ? "fix_ux" : "fix_uy";
+            trialProj.Constraints.Add(new ConstraintModel
+            {
+                Id = nextId++,
+                Name = NameUtil.UniqueName($"srm_box_{typ}", trialProj.Constraints.Select(c => c.Name)),
+                Target = string.Join(",", nodes.OrderBy(n => n).Select(n => "N" + n.ToString(CultureInfo.InvariantCulture))),
+                Type = typ,
+            });
+        }
+        trialProj.Boundaries.Clear();
+    }
+
     /// <summary>仅自重常驻，附加体力与施工阶段激活集保持一致。</summary>
     private static bool IsGravityLoad(LoadModel ld) =>
         string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase);

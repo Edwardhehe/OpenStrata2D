@@ -225,9 +225,10 @@ public static class TclGeostatic
             var a = poly[i];
             var b = poly[(i + 1) % n];
             if (Math.Abs(b.X - a.X) < 1e-12) continue;
-            if ((x - a.X) * (x - b.X) > 1e-18) continue;
+            // 半开区间：共享竖缝只被一侧单元计入，避免上覆积分加倍。
+            var straddles = (a.X <= x && x < b.X) || (b.X <= x && x < a.X);
+            if (!straddles) continue;
             var t = (x - a.X) / (b.X - a.X);
-            if (t < -1e-9 || t > 1 + 1e-9) continue;
             hits.Add(a.Y + t * (b.Y - a.Y));
         }
         hits.Sort();

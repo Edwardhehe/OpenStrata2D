@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Geo2D 薄剖分脚本（仅 Gmsh）：OCC + fragments → mesh/model.msh + mesh/entity_map.json。
-由 ScriptGenerator.GenerateMeshOnly 注入 __MESH_PARAMS__。
+由 ScriptGenerator.GenerateMeshOnly 写出同目录 mesh_params.json。
 不读不写 SQLite；不含材料/荷载/阶段/求解。物理组 tag = 几何 id。
 
 用法（工程根目录下 scripts/）:
@@ -17,9 +17,8 @@ import sys
 from pathlib import Path
 
 # ======================= 剖分参数（由 GUI 生成，非全工程 JSON） =======================
-MESH_PARAMS = json.loads(r'''
-__MESH_PARAMS__
-''')
+PARAMS_FILE = Path(__file__).resolve().with_name("mesh_params.json")
+MESH_PARAMS = json.loads(PARAMS_FILE.read_text(encoding="utf-8"))
 # 兼容 build_mesh 内对 PARAMS 的引用（键仅为剖分所需）
 PARAMS = MESH_PARAMS
 # ================================================================================
@@ -288,10 +287,20 @@ def build_mesh():
             continue
         cl = {t: gmsh.model.occ.getMass(1, t) for t in edge_curves[eid]}
         L = sum(cl.values())
+        if L <= 0:
+            continue
         a = pts_by_id[e["start"]]
         for t, lt in cl.items():
-            n = max(1, round(int(cnt) * lt / L)) if cnt else max(1, math.ceil(lt / float(size) - 1e-9))
+            if cnt:
+                n = max(1, round(int(cnt) * lt / L))
+            else:
+                sz = float(size)
+                if sz <= 0:
+                    continue
+                n = max(1, math.ceil(lt / sz - 1e-9))
             coef = float(bias or 1.0)
+            if coef <= 0:
+                coef = 1.0
             x0, y0, _ = curve_samples[t][0]
             x1, y1, _ = curve_samples[t][-1]
             # 曲线方向与几何边相反时公比取倒数，保证“沿几何边起点→终点”的语义

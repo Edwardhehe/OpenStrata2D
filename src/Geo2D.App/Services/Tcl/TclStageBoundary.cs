@@ -100,7 +100,10 @@ public static class TclStageBoundary
             if (!_springEle.TryGetValue(node, out var tags)) return;
             foreach (var et in tags)
                 sb.AppendLine($"if {{[lsearch -exact [getEleTags] {et}] >= 0}} {{ remove element {et} }}");
-            sb.AppendLine($"catch {{remove node {(TclConstraints.GroundNodeBase + node).ToString(CultureInfo.InvariantCulture)}}}");
+            var gn = (TclConstraints.GroundNodeBase + node).ToString(CultureInfo.InvariantCulture);
+            sb.AppendLine($"catch {{remove sp {gn} 1}}");
+            sb.AppendLine($"catch {{remove sp {gn} 2}}");
+            sb.AppendLine($"catch {{remove node {gn}}}");
             _springEle.Remove(node);
             _springK.Remove(node);
         }

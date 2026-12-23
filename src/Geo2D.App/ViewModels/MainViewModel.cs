@@ -1077,14 +1077,7 @@ public partial class MainViewModel : ObservableObject
         if (Project == null) { if (!Headless) MessageBox.Show(Loc.Get("Dlg.NeedProject")); return; }
         var copy = MaterialListService.Clone(SelectedMaterial);
         copy.Id = NextId(Materials.Select(m => m.Id));
-        var baseName = SelectedMaterial.Name;
-        var used = Materials.Select(m => m.Name).ToHashSet();
-        if (used.Contains(baseName))
-        {
-            var n = 2;
-            while (used.Contains(baseName + " " + n)) n++;
-            copy.Name = baseName + " " + n;
-        }
+        copy.Name = NameUtil.UniqueName(SelectedMaterial.Name, Materials.Select(m => m.Name));
         Materials.Add(copy);
         SelectedMaterial = copy;
         RefreshSoilMaterials();
@@ -1255,6 +1248,7 @@ public partial class MainViewModel : ObservableObject
             if (isNew)
             {
                 target.Id = NextId(Materials.Select(m => m.Id));
+                target.Name = NameUtil.UniqueName(target.Name, Materials.Select(m => m.Name));
                 Materials.Add(target);
                 isNew = false;
                 editor.NotifyAssignedId(target.Id, Math.Max(0, Materials.IndexOf(target)));
@@ -1313,6 +1307,7 @@ public partial class MainViewModel : ObservableObject
             if (isNew)
             {
                 target.Id = NextId(Materials.Select(m => m.Id));
+                target.Name = NameUtil.UniqueName(target.Name, Materials.Select(m => m.Name));
                 Materials.Add(target);
                 isNew = false;
                 editor.NotifyAssignedId(target.Id, Math.Max(0, Materials.IndexOf(target)));
@@ -1341,7 +1336,7 @@ public partial class MainViewModel : ObservableObject
     {
         Regions.Add(new RegionModel
         {
-            Id = NextId(Regions.Select(r => r.Id)), Name = $"rect_{Regions.Count + 1}",
+            Id = NextId(Regions.Select(r => r.Id)), Name = NameUtil.UniqueName($"rect_{Regions.Count + 1}", Regions.Select(r => r.Name)),
             MaterialId = null, GeomType = "rectangle",
             X0 = SketchX0, Y0 = SketchY0, Width = SketchW, Height = SketchH
         });
@@ -1359,7 +1354,7 @@ public partial class MainViewModel : ObservableObject
             if (pts.Count < 3 || pts.Any(p => p.Length != 2)) throw new FormatException(Loc.Get("Err.PolyFmt"));
             Regions.Add(new RegionModel
             {
-                Id = NextId(Regions.Select(r => r.Id)), Name = $"poly_{Regions.Count + 1}",
+                Id = NextId(Regions.Select(r => r.Id)), Name = NameUtil.UniqueName($"poly_{Regions.Count + 1}", Regions.Select(r => r.Name)),
                 MaterialId = null, GeomType = "polygon",
                 PolygonJson = JsonSerializer.Serialize(pts)
             });
@@ -1760,7 +1755,7 @@ public partial class MainViewModel : ObservableObject
             var draft = new SeepageBcModel
             {
                 Id = NextBoundId(seepage: true),
-                Name = Loc.Get("Bound.Seepage.DefaultName", SeepageBcs.Count + 1),
+                Name = NameUtil.UniqueName(Loc.Get("Bound.Seepage.DefaultName", SeepageBcs.Count + 1), SeepageBcs.Select(x => x.Name)),
                 Kind = mode,
                 Target = target,
                 Value = mode == "nodal_head" ? 0.0 : null,
@@ -1786,7 +1781,7 @@ public partial class MainViewModel : ObservableObject
             var draft = new ConstraintModel
             {
                 Id = NextBoundId(seepage: false),
-                Name = Loc.Get(NewConstraintNameKey(type), Constraints.Count + 1),
+                Name = NameUtil.UniqueName(Loc.Get(NewConstraintNameKey(type), Constraints.Count + 1), Constraints.Select(x => x.Name)),
                 Target = target,
                 Type = type,
                 Group = BoundGroups.Default,
@@ -1878,7 +1873,7 @@ public partial class MainViewModel : ObservableObject
             draft = new LoadModel
             {
                 Id = NextLoadId(),
-                Name = type == "gravity" ? "gravity" : $"{type}_{Loads.Count + 1}",
+                Name = NameUtil.UniqueName(type == "gravity" ? "gravity" : $"{type}_{Loads.Count + 1}", Loads.Select(x => x.Name)),
                 Type = type,
                 Target = BoundaryLoadService.DefaultLoadTarget(Project, kind),
                 CaseId = SelectedCase?.Id ?? Cases.FirstOrDefault()?.Id ?? 1,
@@ -2293,7 +2288,7 @@ public partial class MainViewModel : ObservableObject
         var s = new SeepageBcModel
         {
             Id = NextId(SeepageBcs.Select(b => b.Id)),
-            Name = Loc.Get("Bound.Seepage.DefaultName", SeepageBcs.Count + 1),
+            Name = NameUtil.UniqueName(Loc.Get("Bound.Seepage.DefaultName", SeepageBcs.Count + 1), SeepageBcs.Select(b => b.Name)),
             Kind = kind,
             Target = target,
             Value = kind == "nodal_head" ? 0.0 : null,
@@ -2327,7 +2322,7 @@ public partial class MainViewModel : ObservableObject
         var c = new ConstraintModel
         {
             Id = NextId(Constraints.Select(b => b.Id)),
-            Name = Loc.Get("Bound.DefaultName", Constraints.Count + 1),
+            Name = NameUtil.UniqueName(Loc.Get("Bound.DefaultName", Constraints.Count + 1), Constraints.Select(b => b.Name)),
             Target = target,
             Type = type,
             Group = BoundGroups.Default
@@ -2410,7 +2405,7 @@ public partial class MainViewModel : ObservableObject
         var l = new LoadModel
         {
             Id = NextId(Loads.Select(x => x.Id)),
-            Name = $"{type}_{Loads.Count + 1}",
+            Name = NameUtil.UniqueName($"{type}_{Loads.Count + 1}", Loads.Select(x => x.Name)),
             Type = type,
             Target = target,
             CaseId = SelectedCase?.Id ?? Cases.FirstOrDefault()?.Id ?? 1,
@@ -2460,7 +2455,7 @@ public partial class MainViewModel : ObservableObject
         // 「添加即提交」脚本路径：先结束可能残留的荷载会话
         DiscardLoadSession();
         if (Loads.Any(l => l.Type == "gravity")) return;
-        Loads.Add(new LoadModel { Id = NextId(Loads.Select(l => l.Id)), Name = "gravity", Type = "gravity", Gx = 0, Gy = -9.81, Target = "*", CaseId = Cases.FirstOrDefault()?.Id ?? 1, Group = LoadGroups.Default });
+        Loads.Add(new LoadModel { Id = NextId(Loads.Select(l => l.Id)), Name = NameUtil.UniqueName("gravity", Loads.Select(l => l.Name)), Type = "gravity", Gx = 0, Gy = -9.81, Target = "*", CaseId = Cases.FirstOrDefault()?.Id ?? 1, Group = LoadGroups.Default });
         ApplyEdits();
     }
 
@@ -2527,7 +2522,11 @@ public partial class MainViewModel : ObservableObject
         {
             var roles = DxfLayers.ToDictionary(l => l.Name, l => l.Role);
             var (regs, wy) = _dxf.Apply(roles, EnsureSoilId(), NextId(Regions.Select(r => r.Id)));
-            foreach (var r in regs) Regions.Add(r);
+            foreach (var r in regs)
+            {
+                r.Name = NameUtil.UniqueName(r.Name, Regions.Select(x => x.Name));
+                Regions.Add(r);
+            }
             AppendLog(Loc.Get("Dxf.Info.Applied", regs.Count, wy?.ToString("G4") ?? Loc.Get("Common.None")));
             ApplyEdits();
             ApplyDxfLines(roles);

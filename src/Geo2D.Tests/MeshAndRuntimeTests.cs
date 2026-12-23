@@ -62,9 +62,13 @@ public class MeshAndRuntimeTests
             Environment.SetEnvironmentVariable("GEO2D_PYTHON", fake);
             Assert.Equal(fake, PythonRunner.FindPython(dir));
             Environment.SetEnvironmentVariable("GEO2D_PYTHON", Path.Combine(dir, "missing.exe"));
+            var planted = Path.Combine(dir, ".venv", "Scripts");
+            Directory.CreateDirectory(planted);
+            File.WriteAllBytes(Path.Combine(planted, "python.exe"), new byte[] { 0 });
             var found = PythonRunner.FindPython(dir);
-            Assert.NotNull(found);
-            Assert.EndsWith(Path.Combine(".venv", "Scripts", "python.exe"), found, StringComparison.OrdinalIgnoreCase);
+            Assert.NotEqual(Path.Combine(planted, "python.exe"), found);
+            if (found != null)
+                Assert.EndsWith(Path.Combine(".venv", "Scripts", "python.exe"), found, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {

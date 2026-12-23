@@ -207,7 +207,9 @@ public static class StagedCsharpSolve
             if (!run.Ok)
                 throw new InvalidOperationException(
                     $"阶段 {i} 渗流求解失败（exit={run.ExitCode}）{LogTag}。");
-            var heads = SeepageCsharpSolve.ParseHead(Path.Combine(resultsDir, headName), seepIn.Points.Keys);
+            var heads = SeepageCsharpSolve.ParseHead(
+                Path.Combine(resultsDir, headName),
+                seepIn.Cells.SelectMany(c => c.Conn).Distinct());
             result[i] = heads;
             log($"[seepage] stage {i} heads={heads.Count} {LogTag}");
         }
@@ -291,6 +293,7 @@ public static class StagedCsharpSolve
                 ct.ThrowIfCancellationRequested();
                 var trialProj = StagedSrmCoupling.CloneForTrial(
                     project, srf, activeStructs, spec.ActiveLoads, spec.ActiveConstraints);
+                StagedSrmCoupling.MaterializeBoxBoundaries(trialProj, mesh, subMesh);
                 var tclPath = Path.Combine(trialDir,
                     "trial_" + srf.ToString("0.######", CultureInfo.InvariantCulture).Replace(".", "p") + ".tcl");
                 const string dispName = "srm_disp.out";
@@ -661,7 +664,9 @@ public static class StagedCsharpSolve
                 ["bond"] = bond,
             });
         }
-        foreach (var tag in rec.ElementTags) Add(tag, false);
+        var bondSet = rec.BondElementTags.ToHashSet();
+        foreach (var tag in rec.ElementTags)
+            if (!bondSet.Contains(tag)) Add(tag, false);
         foreach (var tag in rec.BondElementTags) Add(tag, true);
         return pe;
     }

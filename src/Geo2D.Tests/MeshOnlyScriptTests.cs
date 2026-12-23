@@ -63,6 +63,7 @@ public class MeshOnlyScriptTests
 
             var script = File.ReadAllText(path);
             Assert.DoesNotContain("__MESH_PARAMS__", script);
+            Assert.Contains("mesh_params.json", script);
             Assert.Contains("MESH_PARAMS = json.loads", script);
             Assert.Contains("import gmsh", script);
             Assert.Contains("entity_map.json", script);

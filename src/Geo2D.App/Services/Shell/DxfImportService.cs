@@ -240,7 +240,7 @@ public sealed class DxfImportService
                 regions.Add(new RegionModel
                 {
                     Id = id++,
-                    Name = $"dxf_{pl.Layer.Name}_{k++}",
+                    Name = NameUtil.UniqueName($"dxf_{pl.Layer.Name}_{k++}", regions.Select(r => r.Name)),
                     MaterialId = materialId,
                     GeomType = "polygon",
                     PolygonJson = JsonSerializer.Serialize(pts)

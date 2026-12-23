@@ -124,13 +124,14 @@ public sealed class TclSeepageSteadyWriter
         ArgumentNullException.ThrowIfNull(input);
         if (input.Points.Count == 0 || input.Cells.Count == 0)
             throw new InvalidOperationException("Input 无节点或单元。");
-        if (input.Heads.Count < 2)
-            throw new InvalidOperationException(
-                "稳态渗流 Dirichlet 水头节点少于 2（请设置渗流边界或区域水位）。");
-
         var nodeIds = input.Cells.SelectMany(c => c.Conn).Distinct().OrderBy(x => x).ToList();
         if (nodeIds.Count < 3)
             throw new InvalidOperationException("激活网格节点少于 3，无法组装渗流弹簧网。");
+        var nodeIdSet = nodeIds.ToHashSet();
+        var headNodes = input.Heads.Where(kv => nodeIdSet.Contains(kv.Key)).ToList();
+        if (headNodes.Count < 2)
+            throw new InvalidOperationException(
+                "稳态渗流 Dirichlet 水头节点少于 2（请设置渗流边界或区域水位）。");
 
         var pairKs = AssemblePairSprings(input);
         headOutName ??= HeadOutName;
@@ -163,7 +164,7 @@ public sealed class TclSeepageSteadyWriter
 
         sb.AppendLine("timeSeries Constant 1");
         sb.AppendLine("pattern Plain 1 1 {");
-        foreach (var (n, h) in input.Heads.OrderBy(kv => kv.Key))
+        foreach (var (n, h) in headNodes.OrderBy(kv => kv.Key))
         {
             if (!input.Points.ContainsKey(n)) continue;
             sb.AppendLine(string.Create(inv, $"  sp {n} 1 {h:G8}"));
@@ -207,7 +208,8 @@ public sealed class TclSeepageSteadyWriter
     // --- BC 映射 ---
 
     internal static void ApplyExplicitBcs(
-        Input input, ProjectData project, MeshTablesData mesh, IReadOnlyList<SeepageBcModel> bcs)
+        Input input, ProjectData project, MeshTablesData mesh, IReadOnlyList<SeepageBcModel> bcs,
+        IReadOnlySet<int>? allowedNodes = null)
     {
         foreach (var c in bcs)
         {
@@ -218,6 +220,7 @@ public sealed class TclSeepageSteadyWriter
             {
                 foreach (var n in nodes)
                 {
+                    if (allowedNodes != null && !allowedNodes.Contains(n)) continue;
                     if (!input.Points.TryGetValue(n, out var pt)) continue;
                     var h = pt.Y; // 压力水头=0 → h=y
                     if (q0 && h < pt.Y - 1e-12) continue;
@@ -231,6 +234,7 @@ public sealed class TclSeepageSteadyWriter
                 var ht = (c.HeadType ?? "total").Trim();
                 foreach (var n in nodes)
                 {
+                    if (allowedNodes != null && !allowedNodes.Contains(n)) continue;
                     if (!input.Points.TryGetValue(n, out var pt)) continue;
                     var h = ht.Equals("pressure", StringComparison.OrdinalIgnoreCase) ? val + pt.Y : val;
                     if (q0 && h < pt.Y - 1e-12) continue;

@@ -25,6 +25,26 @@ public static class TclMech
     }
 
     /// <summary>
+    /// 重力加速度。读 meta 键 <c>g</c>（忽略大小写）；缺省、非正或无法解析时为 9.81。
+    /// </summary>
+    public static double ReadGravity(ProjectData? project)
+    {
+        var raw = project?.Meta.FirstOrDefault(m =>
+            string.Equals(m.Key, "g", StringComparison.OrdinalIgnoreCase))?.Value;
+        if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var g) && g > 0 && double.IsFinite(g))
+            return g;
+        if (double.TryParse(raw, NumberStyles.Float, CultureInfo.CurrentCulture, out g) && g > 0 && double.IsFinite(g))
+            return g;
+        return 9.81;
+    }
+
+    /// <summary>
+    /// 调用方未改默认重力时采用工程 <c>Meta["g"]</c>；显式传入非默认值时保持该值。
+    /// </summary>
+    public static double ResolveGravity(ProjectData? project, double g, double defaultG = 9.81)
+        => Math.Abs(g - defaultG) < 1e-15 ? ReadGravity(project) : g;
+
+    /// <summary>
     /// 包围盒 <c>Boundaries</c> + 约束表 → fix / 弹簧 / 强制位移。
     /// <paramref name="thickness"/> 只给 line_spring 使用；旧边 spring 在 Apply 内固定乘 1。
     /// </summary>
@@ -61,7 +81,8 @@ public static class TclMech
         double thickness,
         double g,
         Func<long, double> materialRho,
-        ICollection<string>? warnings = null)
+        ICollection<string>? warnings = null,
+        bool includePointForces = true)
     {
         ArgumentNullException.ThrowIfNull(project);
         ApplyBoundaries(fix, springs, disps, project, mesh, points, thickness, warnings);
@@ -74,9 +95,27 @@ public static class TclMech
             // no_rot 落在梁孪生上时锁孪生 rz（土体节点无转角自由度，由 Apply 按约定跳过）。
             TclConstraints.ApplyNoRotToPlan(project, mesh, points, plan);
         }
-        TclNodalLoads.ApplyEdgeHydroPoint(loadsFx, loadsFy, project, mesh, points, cells, thickness);
+        TclNodalLoads.ApplyEdgeHydroPoint(
+            loadsFx, loadsFy, project, mesh, points, cells, thickness, includePointForces: includePointForces);
         TclNodalLoads.ApplyPointMoments(loadsMz, project, mesh, points, plan);
         return plan;
+    }
+
+    /// <summary>接触对分后只均分未指定侧别的点荷载，再并回总节点力。</summary>
+    public static void ApplyContactPointLoads(
+        ContactModel contact,
+        MeshTablesData mesh,
+        ProjectData project,
+        IReadOnlyDictionary<int, (double X, double Y)> points,
+        IDictionary<int, double> loadsFx,
+        IDictionary<int, double> loadsFy,
+        IReadOnlyCollection<long>? onlyLoadIds = null)
+    {
+        var pfx = new Dictionary<int, double>();
+        var pfy = new Dictionary<int, double>();
+        TclNodalLoads.ApplyPointForces(pfx, pfy, project, mesh, points, onlyLoadIds);
+        ContactMesh.HalveBoundaryLoads(contact, mesh, pfx, pfy);
+        ContactMesh.MergeLoads(loadsFx, loadsFy, pfx, pfy);
     }
 
     /// <summary>写出非零 <c>fix n ux uy</c>。</summary>

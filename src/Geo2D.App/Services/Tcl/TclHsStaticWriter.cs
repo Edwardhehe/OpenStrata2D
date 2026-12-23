@@ -62,6 +62,7 @@ public sealed class TclHsStaticWriter
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
+        g = TclMech.ResolveGravity(project, g, DefaultG);
         RemovedDruckerPrager.ThrowIfPresent(project);
         var prepared = ContactMesh.PrepareStatic(project, mesh);
         mesh = prepared.Mesh;
@@ -100,16 +101,18 @@ public sealed class TclHsStaticWriter
             input.Cells.Add((e.Id, TclMesh.Conn(e, input.Points), rid));
         }
 
+        var hasContact = prepared.Model.HasGeometry;
         input.Structs = TclMech.ApplyStaticBcsAndLoads(
             project, mesh, input.Points, input.Cells, input.RegionMaterialId,
             input.Fix, input.Springs, input.Disps,
             input.LoadsFx, input.LoadsFy, input.LoadsMz,
-            input.Thickness, g, mid => input.Materials[mid].Rho, input.BoundaryWarnings);
-        input.Contact = prepared.Model.HasGeometry ? prepared.Model : null;
+            input.Thickness, g, mid => input.Materials[mid].Rho, input.BoundaryWarnings,
+            includePointForces: !hasContact);
+        input.Contact = hasContact ? prepared.Model : null;
         if (input.Contact != null)
         {
             ContactMesh.CopySupports(input.Contact, input.Fix, input.Springs, input.Disps);
-            ContactMesh.HalveBoundaryLoads(input.Contact, mesh, input.LoadsFx, input.LoadsFy);
+            TclMech.ApplyContactPointLoads(input.Contact, mesh, project, input.Points, input.LoadsFx, input.LoadsFy);
             ContactLife.NoteUserFrictionInInitial(input.Contact, initialStep: true, activeStructs: null);
         }
         return input;

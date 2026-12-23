@@ -108,6 +108,18 @@ public static class TclStructElems
         /// <summary>锚杆锚固段单元 tag（与土共节点分段 Truss）。</summary>
         public List<int> BondElementTags { get; } = new();
         public List<int> Nodes { get; } = new();
+        /// <summary>本构件用到的梁孪生节点。</summary>
+        public List<int> TwinNodes { get; } = new();
+        /// <summary>本构件 p-y 弹簧单元 tag。</summary>
+        public List<int> PyEleTags { get; } = new();
+        /// <summary>本构件 p-y 桥接节点。</summary>
+        public List<int> PyBridgeNodes { get; } = new();
+        /// <summary>本构件独立 GEN 节点。</summary>
+        public List<int> GenNodes { get; } = new();
+        /// <summary>本构件锁转角的节点。</summary>
+        public List<int> RotFixNodes { get; } = new();
+        /// <summary>本构件铰接节点。</summary>
+        public List<int> PinNodes { get; } = new();
     }
 
     /// <summary>
@@ -205,6 +217,7 @@ public static class TclStructElems
         if (!(lc > 0)) lc = 1.0;
 
         var plan = new Plan();
+        var thickness = TclMech.ReadThickness(project);
         var edgeById = project.Edges.ToDictionary(e => e.Id);
         var geoPts = project.Points.ToDictionary(q => q.Id);
         var genKey = new Dictionary<(long, long), int>(); // quantized xy -> gen tag
@@ -270,6 +283,13 @@ public static class TclStructElems
         {
             var t = project.StructTemplates.First(x => x.Id == m.TemplateId);
             var eq = StructService.Equivalent(project, t);
+            eq = eq with
+            {
+                A = eq.A * thickness,
+                I = eq.I * thickness,
+                K = eq.K * thickness,
+                Prestress = eq.Prestress * thickness
+            };
             if (StructInterface.Canonical(t.Interface) == StructInterface.Contact && eq.Element != "beam")
                 throw new InvalidOperationException(Loc.Get("Contact.Err.NotBeam"));
             var rec = new MemberRec { Id = m.Id, Name = m.Name, Element = eq.Element };
@@ -290,7 +310,7 @@ public static class TclStructElems
                     ContactGuard.ThrowIfNotBeam(t);
                 var isPy = iface == StructInterface.Spring;
                 var isContact = iface == StructInterface.Contact;
-                var kn = (t.K is double tk && tk > 0) ? tk : 1e7;
+                var kn = ((t.K is double tk && tk > 0) ? tk : 1e7) * thickness;
                 var xyChain = ResolveBeamXy(project, mesh, m, points, edgeById, geoPts, tol, lc);
                 if (xyChain.Count < 2)
                     throw new InvalidOperationException(isContact
@@ -378,6 +398,7 @@ public static class TclStructElems
                     throw new InvalidOperationException($"桁架构件 {m.Name}：未提取到节点。");
                 ApplyEndFix(plan, m, rec.Nodes, beam: false);
             }
+            FillMemberDeps(plan, rec);
             plan.Members.Add(rec);
         }
 
@@ -483,6 +504,12 @@ public static class TclStructElems
                     sb.AppendLine($"fix {n} 1 1 1");
                 else if (n >= StructNodeBase && n < GenNodeBase && needTwins.Contains(n - StructNodeBase))
                     sb.AppendLine($"fix {n} 0 0 1");
+            }
+            foreach (var n in plan.Pins.OrderBy(x => x))
+            {
+                if (needGen.Contains(n) && !plan.RotFix.Contains(n)
+                    && plan.Gen.TryGetValue(n, out var pinG) && pinG.Ndf >= 3)
+                    sb.AppendLine($"fix {n} 1 1 0");
             }
             sb.AppendLine("geomTransf Linear 1");
             foreach (var (tag, i, j, A, E, Izz) in plan.Beams)
@@ -958,5 +985,99 @@ public static class TclStructElems
     {
         var dx = a.X - b.X; var dy = a.Y - b.Y;
         return dx * dx + dy * dy;
+    }
+
+    /// <summary>把构件依赖的孪生、p-y、GEN、铰接与转角约束记到 <see cref="MemberRec"/>。</summary>
+    private static void FillMemberDeps(Plan plan, MemberRec rec)
+    {
+        foreach (var n in rec.Nodes)
+        {
+            if (n >= StructNodeBase && n < GenNodeBase)
+            {
+                if (!rec.TwinNodes.Contains(n)) rec.TwinNodes.Add(n);
+                var soil = n - StructNodeBase;
+                if (plan.PyK.ContainsKey(soil))
+                {
+                    var br = PyBridgeNodeBase + soil;
+                    var et = StructEleBase - 1 - soil;
+                    if (!rec.PyBridgeNodes.Contains(br)) rec.PyBridgeNodes.Add(br);
+                    if (!rec.PyEleTags.Contains(et)) rec.PyEleTags.Add(et);
+                }
+            }
+            else if (n >= GenNodeBase && !rec.GenNodes.Contains(n))
+                rec.GenNodes.Add(n);
+            if (plan.RotFix.Contains(n) && !rec.RotFixNodes.Contains(n))
+                rec.RotFixNodes.Add(n);
+            if (plan.Pins.Contains(n) && !rec.PinNodes.Contains(n))
+                rec.PinNodes.Add(n);
+        }
+    }
+
+    /// <summary>
+    /// 钝化已失效结构构件：先拆单元，再删不再被任何激活构件引用的孪生、p-y 桥接与 GEN 节点。
+    /// 接触墙的孪生与中介点由 <see cref="ContactLife"/> 处理，这里只拆它们的梁单元。
+    /// </summary>
+    public static void EmitDeactivate(
+        StringBuilder sb,
+        Plan plan,
+        IEnumerable<long> goneMemberIds,
+        IReadOnlySet<long> remainingActiveIds)
+    {
+        ArgumentNullException.ThrowIfNull(sb);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(goneMemberIds);
+        ArgumentNullException.ThrowIfNull(remainingActiveIds);
+
+        var gone = goneMemberIds.ToHashSet();
+        if (gone.Count == 0) return;
+        var contactIds = plan.ContactChains.Select(c => c.MemberId).ToHashSet();
+
+        var stillUsed = new HashSet<int>();
+        var stillPySoil = new HashSet<int>();
+        foreach (var rec in plan.Members)
+        {
+            if (!remainingActiveIds.Contains(rec.Id)) continue;
+            foreach (var n in rec.Nodes) stillUsed.Add(n);
+            foreach (var n in rec.TwinNodes) stillUsed.Add(n);
+            foreach (var n in rec.PyBridgeNodes) stillUsed.Add(n);
+            foreach (var n in rec.GenNodes) stillUsed.Add(n);
+            foreach (var tw in rec.TwinNodes)
+            {
+                if (tw >= StructNodeBase && tw < GenNodeBase)
+                    stillPySoil.Add(tw - StructNodeBase);
+            }
+        }
+
+        foreach (var rec in plan.Members.Where(m => gone.Contains(m.Id)))
+        {
+            foreach (var tag in rec.ElementTags.Concat(rec.BondElementTags).Distinct())
+                sb.AppendLine($"if {{[lsearch -exact [getEleTags] {tag}] >= 0}} {{ remove element {tag} }}");
+            if (contactIds.Contains(rec.Id)) continue;
+            foreach (var et in rec.PyEleTags)
+            {
+                var soil = StructEleBase - 1 - et;
+                if (stillPySoil.Contains(soil)) continue;
+                sb.AppendLine($"if {{[lsearch -exact [getEleTags] {et}] >= 0}} {{ remove element {et} }}");
+            }
+        }
+
+        var drop = new HashSet<int>();
+        foreach (var rec in plan.Members.Where(m => gone.Contains(m.Id) && !contactIds.Contains(m.Id)))
+        {
+            foreach (var n in rec.TwinNodes.Concat(rec.PyBridgeNodes).Concat(rec.GenNodes))
+            {
+                if (!stillUsed.Contains(n))
+                    drop.Add(n);
+            }
+        }
+
+        foreach (var n in drop.OrderBy(x => x))
+        {
+            sb.AppendLine($"catch {{remove mp {n}}}");
+            sb.AppendLine($"catch {{remove sp {n} 1}}");
+            sb.AppendLine($"catch {{remove sp {n} 2}}");
+            sb.AppendLine($"catch {{remove sp {n} 3}}");
+            sb.AppendLine($"catch {{remove node {n}}}");
+        }
     }
 }

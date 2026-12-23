@@ -197,6 +197,7 @@ public sealed class TclStagedWriter
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
+        g = TclMech.ResolveGravity(project, g);
         RemovedDruckerPrager.ThrowIfPresent(project);
         SoilMaterialMix.ThrowIfMultipleNonlinear(project);
         TclMesh.RequireNonEmpty(mesh, "写施工阶段 Tcl。");
@@ -317,9 +318,11 @@ public sealed class TclStagedWriter
             TclNodalLoads.ApplyEdgeHydroPoint(
                 spec.LoadsFx, spec.LoadsFy, project, mesh, input.Points, input.Cells, input.Thickness,
                 activeElementTags: spec.ActiveElements,
-                onlyLoadIds: spec.ActiveLoads);
+                onlyLoadIds: spec.ActiveLoads,
+                includePointForces: input.Contact == null);
             if (input.Contact != null)
-                ContactMesh.HalveBoundaryLoads(input.Contact, mesh, spec.LoadsFx, spec.LoadsFy);
+                TclMech.ApplyContactPointLoads(
+                    input.Contact, mesh, project, input.Points, spec.LoadsFx, spec.LoadsFy, spec.ActiveLoads);
             TclNodalLoads.ApplyPointMoments(
                 spec.LoadsMz, project, mesh, input.Points, input.Structs,
                 onlyLoadIds: spec.ActiveLoads,
@@ -330,7 +333,7 @@ public sealed class TclStagedWriter
             {
                 StagedSeepageCoupling.ApplyWaterJumps(
                     input.Points, input.Cells, spec.ActiveElements,
-                    spec.LoadsFx, spec.LoadsFy, spec.WaterReg, input.Thickness);
+                    spec.LoadsFx, spec.LoadsFy, spec.WaterReg, input.Thickness, g);
             }
             stagedBody.AddCorrections(input.Cells, input.Points, input.Thickness, spec.ActiveElements,
                 spec.Body, spec.LoadsFx, spec.LoadsFy);
@@ -446,7 +449,7 @@ public sealed class TclStagedWriter
         var patternTags = new List<int>();
         var structMatTag = 1_000_000;
         var bc = new TclStageBoundary.Runtime();
-        var anyReset = input.Stages.Any(s => s.ResetDisp);
+        var hasReset = false;
 
         void EnsureNodes(int etag, StageSpec spec)
         {
@@ -501,10 +504,12 @@ public sealed class TclStagedWriter
             foreach (var bm in sub.Beams) { One(bm.I); One(bm.J); }
         }
 
-        void EmitElement(int etag, StageSpec stageSpec)
+        void EmitElement(int etag, StageSpec stageSpec, int stageIndex)
         {
             var (_, conn, rid) = cellMap[etag];
-            var mid = k0Mat.TryGetValue(etag, out var k0tag) ? k0tag : (int)input.RegionMaterialId[rid];
+            var mid = stageIndex == 0 && k0Mat.TryGetValue(etag, out var k0tag)
+                ? k0tag
+                : (int)input.RegionMaterialId[rid];
             var m = input.Materials[input.RegionMaterialId[rid]];
             EnsureNodes(etag, stageSpec);
             var quad = (m.IsDp || m.IsHs) ? TclMesh.QuadKind.Quad : TclMesh.QuadKind.SspQuad;
@@ -602,7 +607,7 @@ public sealed class TclStagedWriter
             foreach (var etag in TclElementLife.Activate(born, etag =>
                      {
                          if (!cellMap.ContainsKey(etag)) return false;
-                         EmitElement(etag, spec);
+                         EmitElement(etag, spec, si);
                          return true;
                      }))
             {
@@ -628,19 +633,22 @@ public sealed class TclStagedWriter
             var bornS = structOn.Except(prevStruct).OrderBy(x => x).ToList();
             if (input.Structs is { HasMembers: true } plan)
             {
-                foreach (var mid in goneS)
+                if (goneS.Count > 0)
                 {
-                    var rec = plan.Members.FirstOrDefault(m => m.Id == mid);
-                    if (rec == null) continue;
-                    foreach (var tag in rec.ElementTags)
-                        sb.AppendLine($"if {{[lsearch -exact [getEleTags] {tag}] >= 0}} {{ remove element {tag} }}");
+                    if (si > 0 && patternTags.Count > 0)
+                    {
+                        foreach (var ptag in patternTags)
+                            sb.AppendLine($"catch {{remove loadPattern {ptag}}}");
+                        patternTags.Clear();
+                    }
+                    TclStructElems.EmitDeactivate(sb, plan, goneS, spec.ActiveStructs);
                 }
                 if (bornS.Count > 0)
                 {
                     var sub = FilterPlan(plan, bornS.ToHashSet());
                     if (sub.HasMembers)
                     {
-                        TclStageRamp.ApplyStagePreload(sub, spec.Preload);
+                        TclStageRamp.ApplyStagePreload(sub, spec.Preload, input.Thickness);
                         // 上一阶段开挖删掉的土节点（构件端点）必须先补建，再写 truss/构件。
                         EnsureStructEndNodes(sub, spec);
                         foreach (var rec in sub.Members)
@@ -674,7 +682,10 @@ public sealed class TclStagedWriter
                 EnsureLooseNode(n, spec);
             bc.Sync(sb, spec.Fix, spec.Springs, input.Points, nodesCreated);
             if (spec.ResetDisp)
+            {
+                hasReset = true;
                 TclStageBoundary.EmitResetBaseline(sb, subtractGeo: gravityBaseline && si > 0);
+            }
 
             // 荷载：阶段 0 全量；之后按增量重建 pattern。
             var nsteps = Math.Max(spec.NSteps, 1);
@@ -824,7 +835,7 @@ public sealed class TclStagedWriter
                     sb.AppendLine("  set _ux [nodeDisp $n 1]");
                     sb.AppendLine("  set _uy [nodeDisp $n 2]");
                 }
-                if (spec.ResetDisp)
+                if (hasReset)
                     TclStageBoundary.EmitResetSubtract(sb);
                 sb.AppendLine("  puts $fp \"$n $_ux $_uy\"");
                 sb.AppendLine("}");

@@ -169,6 +169,7 @@ public sealed class TclHsStagedWriter
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
+        g = TclMech.ResolveGravity(project, g, DefaultG);
         RemovedDruckerPrager.ThrowIfPresent(project);
         TclMesh.RequireNonEmpty(mesh, "写 HS staged Tcl。");
         var solveStages = StageSetService.ActiveStages(project).ToList();
@@ -292,9 +293,11 @@ public sealed class TclHsStagedWriter
             TclNodalLoads.ApplyEdgeHydroPoint(
                 spec.ExtLoadsFx, spec.ExtLoadsFy, project, mesh, input.Points, input.Cells, input.Thickness,
                 activeElementTags: spec.ActiveElements,
-                onlyLoadIds: spec.ActiveLoads);
+                onlyLoadIds: spec.ActiveLoads,
+                includePointForces: input.Contact == null);
             if (input.Contact != null)
-                ContactMesh.HalveBoundaryLoads(input.Contact, mesh, spec.ExtLoadsFx, spec.ExtLoadsFy);
+                TclMech.ApplyContactPointLoads(
+                    input.Contact, mesh, project, input.Points, spec.ExtLoadsFx, spec.ExtLoadsFy, spec.ActiveLoads);
             TclNodalLoads.ApplyPointMoments(
                 spec.ExtLoadsMz, project, mesh, input.Points, input.Structs,
                 onlyLoadIds: spec.ActiveLoads,
@@ -305,7 +308,7 @@ public sealed class TclHsStagedWriter
                 StagedSeepageCoupling.ApplyWaterJumps(
                     input.Points, input.Cells, spec.ActiveElements,
                     spec.ExtLoadsFx, spec.ExtLoadsFy, spec.WaterReg,
-                    input.Thickness);
+                    input.Thickness, g);
             }
             stagedBody.AddCorrections(input.Cells, input.Points, input.Thickness, spec.ActiveElements,
                 spec.Body, spec.ExtLoadsFx, spec.ExtLoadsFy);
@@ -462,6 +465,7 @@ public sealed class TclHsStagedWriter
         var structMatTag = 1_000_000;
         var pat = 0;
         var patternTags = new List<int>();
+        var hasReset = false;
         // 上阶段已施加的 imposed disp（pattern 内 sp）。无孤儿时 loadConst 不拆 pattern，须按阶段 remove/重写。
         var prevImposedDisp = new Dictionary<(int Node, int Dof), double>();
         var contactLife = ContactLife.Create(input.Contact);
@@ -598,19 +602,22 @@ public sealed class TclHsStagedWriter
                 var goneS = prevStruct.Except(structOn).OrderBy(x => x).ToList();
                 var bornS = structOn.Except(prevStruct).OrderBy(x => x).ToList();
                 structChanged = goneS.Count != 0 || bornS.Count != 0;
-                foreach (var mid in goneS)
+                if (goneS.Count > 0)
                 {
-                    var rec = plan.Members.FirstOrDefault(m => m.Id == mid);
-                    if (rec == null) continue;
-                    foreach (var tag in rec.ElementTags)
-                        L($"if {{[lsearch -exact [getEleTags] {tag}] >= 0}} {{ remove element {tag} }}");
+                    if (si > 0 && patternTags.Count > 0)
+                    {
+                        foreach (var ptag in patternTags)
+                            L($"catch {{remove loadPattern {ptag}}}");
+                        patternTags.Clear();
+                    }
+                    TclStructElems.EmitDeactivate(sb, plan, goneS, spec.ActiveStructs);
                 }
                 if (bornS.Count > 0)
                 {
                     var sub = FilterPlan(plan, bornS.ToHashSet());
                     if (sub.HasMembers)
                     {
-                        TclStageRamp.ApplyStagePreload(sub, spec.Preload);
+                        TclStageRamp.ApplyStagePreload(sub, spec.Preload, input.Thickness);
                         // 上一阶段开挖删掉的土节点（构件端点）必须先补建，再写 truss/构件。
                         EnsureStructEndNodes(sub, spec);
                         foreach (var rec in sub.Members)
@@ -661,7 +668,10 @@ public sealed class TclHsStagedWriter
             var supportsChanged = bc.Sync(sb, spec.Fix, spec.Springs, input.Points, nodesCreated);
             var gravityRef = input.Geostatic?.Effective == TclGeostatic.Kind.Gravity;
             if (spec.ResetDisp)
+            {
+                hasReset = true;
                 TclStageBoundary.EmitResetBaseline(sb, subtractGeo: gravityRef && si > 0);
+            }
 
             if (si == 0)
             {
@@ -858,7 +868,7 @@ public sealed class TclHsStagedWriter
                     L("  set _ux [nodeDisp $n 1]");
                     L("  set _uy [nodeDisp $n 2]");
                 }
-                if (spec.ResetDisp)
+                if (hasReset)
                     TclStageBoundary.EmitResetSubtract(sb);
                 L("  puts $fp \"$n $_ux $_uy\"");
                 L("}");
