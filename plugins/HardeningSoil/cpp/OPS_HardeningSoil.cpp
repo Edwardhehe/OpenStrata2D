@@ -57,6 +57,7 @@ HS_EXPORT int localInit() {
 }
 
 HS_EXPORT void *OPS_HardeningSoil_Create(int tag, const double *props16, double rho, int ntens) {
+  if (!props16) return nullptr;
   try {
     return new HardeningSoilMaterial(tag, props16, rho, ntens);
   } catch (...) {

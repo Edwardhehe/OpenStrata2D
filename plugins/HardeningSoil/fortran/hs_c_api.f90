@@ -2,6 +2,7 @@
 ! Compression-negative (numgeo/Abaqus) on the Fortran side; C++ layer flips OpenSees signs.
 module hs_c_api
   use iso_c_binding, only: c_double, c_int
+  use ieee_arithmetic, only: ieee_is_finite
   use precision_, only: rk, ik
   use material_hardening_soil_MN_bricks_, only: hardening_soil_MN_bricks, optimize_hs_bricks_internal_constants
   implicit none
@@ -13,6 +14,34 @@ module hs_c_api
   integer(c_int), parameter :: hs_nstatev = 73
 
 contains
+
+  logical function validate_props(p, n) result(ok)
+    integer, intent(in) :: n
+    real(rk), intent(inout) :: p(n)
+    integer :: i
+    real(rk) :: gur_ref
+    ok = .false.
+    if (n < 16) return
+    do i = 1, 16
+      if (.not. ieee_is_finite(p(i))) return
+    end do
+    if (.not. (p(1) > 0.0_rk .and. p(2) > 0.0_rk .and. p(3) > 0.0_rk .and. p(9) > 0.0_rk)) return
+    if (p(5) < 0.0_rk) return
+    if (.not. (p(6) > 0.0_rk .and. p(6) < 90.0_rk)) return
+    if (p(7) < 0.0_rk .or. p(7) > p(6)) return
+    if (.not. (p(8) >= 0.0_rk .and. p(8) < 0.5_rk)) return
+    if (.not. (p(11) > 0.0_rk .and. p(11) < 1.0_rk)) return
+    gur_ref = p(3) / (2.0_rk * (1.0_rk + p(8)))
+    if (p(16) < gur_ref) then
+      if (gur_ref - p(16) <= 1.0e-4_rk * gur_ref) then
+        p(16) = gur_ref
+      else
+        return
+      end if
+    end if
+    if (p(16) > gur_ref .and. p(15) <= 0.0_rk) return
+    ok = .true.
+  end function validate_props
 
   subroutine hs_calibrate_alpha_hpp(props, nprops, ierr) bind(C, name="hs_calibrate_alpha_hpp")
     real(c_double), intent(inout) :: props(*)
@@ -30,7 +59,18 @@ contains
     do i = 1, n
       p(i) = real(props(i), rk)
     end do
+    if (.not. validate_props(p, n)) then
+      deallocate(p)
+      ierr = 5
+      return
+    end if
     call optimize_hs_bricks_internal_constants(p, n)
+    if (.not. ieee_is_finite(p(13)) .or. .not. ieee_is_finite(p(14)) .or. &
+        p(13) <= 0.0_rk .or. p(14) <= 0.0_rk) then
+      deallocate(p)
+      ierr = 6
+      return
+    end if
     do i = 1, n
       props(i) = real(p(i), c_double)
     end do
@@ -50,7 +90,7 @@ contains
     integer(c_int), intent(in), value :: ntens, nstatev, nprops, istep, iinc
     integer(c_int), intent(out) :: ierr
 
-    real(rk), allocatable :: s(:), sv(:), dds(:,:), deps(:), p(:)
+    real(rk) :: s(6), sv(73), dds(6,6), deps(6), p(16)
     integer :: nt, ns, np, i, j
 
     ierr = 0
@@ -68,26 +108,61 @@ contains
       return
     end if
 
-    allocate(s(nt), sv(ns), dds(nt,nt), deps(nt), p(np))
+    s = 0.0_rk; deps = 0.0_rk; sv = 0.0_rk; dds = 0.0_rk; p = 0.0_rk
     do i = 1, nt
       s(i) = real(stress(i), rk)
       deps(i) = real(dstrain(i), rk)
+      if (.not. ieee_is_finite(s(i)) .or. .not. ieee_is_finite(deps(i))) then
+        ierr = 5
+        return
+      end if
     end do
-    do i = 1, ns
+    do i = 1, 73
       sv(i) = real(statev(i), rk)
+      if (.not. ieee_is_finite(sv(i))) then
+        ierr = 5
+        return
+      end if
     end do
-    do i = 1, np
+    do i = 1, 16
       p(i) = real(props(i), rk)
     end do
-    dds = 0.0_rk
+    if (.not. validate_props(p, 16)) then
+      ierr = 5
+      return
+    end if
+    if (p(13) <= 0.0_rk .or. p(14) <= 0.0_rk) then
+      ierr = 5
+      return
+    end if
+    if (norm2(deps(1:nt)) > 0.5_rk) then
+      ierr = 7
+      return
+    end if
 
-    call hardening_soil_MN_bricks(s, sv, dds, deps, real(time, rk), real(dtime, rk), &
-                                  nt, ns, p, np, int(istep, ik), int(iinc, ik))
+    call hardening_soil_MN_bricks(s(1:nt), sv(1:73), dds(1:nt,1:nt), deps(1:nt), &
+                                  real(time, rk), real(dtime, rk), &
+                                  nt, 73, p, 16, int(istep, ik), int(iinc, ik))
+
+    do i = 1, nt
+      if (.not. ieee_is_finite(s(i))) then
+        ierr = 6
+        return
+      end if
+    end do
+    do j = 1, nt
+      do i = 1, nt
+        if (.not. ieee_is_finite(dds(i,j))) then
+          ierr = 6
+          return
+        end if
+      end do
+    end do
 
     do i = 1, nt
       stress(i) = real(s(i), c_double)
     end do
-    do i = 1, ns
+    do i = 1, 73
       statev(i) = real(sv(i), c_double)
     end do
     do j = 1, nt
@@ -95,7 +170,6 @@ contains
         ddsdde((j-1)*nt + i) = real(dds(i,j), c_double)
       end do
     end do
-    deallocate(s, sv, dds, deps, p)
   end subroutine hs_integrate
 
 end module hs_c_api

@@ -89,23 +89,26 @@ public:
   int setCommitStressOps(const double *stress_ops, int n);
 
 private:
-  int integrateFromTrial_();
+  int integrateFromTrial_(const double *trial_strain);
   void flipSignInPlace_(double *a, int n) const;
-  void zeroState_();
+  void fillElasticTangent_(std::vector<double> &t) const;
+#ifdef GEO2D_HAVE_OPENSEES
+  void syncOpsViews_();
+#endif
 
   int tag_ = 0;
   int ntens_ = 4;
   double rho_ = 0.0;
   double props_[NPROPS]{};
   int istep_ = 1;
-  int iinc_ = 0;
+  int committed_inc_ = 0;
 
   std::vector<double> strain_, Cstrain_;
   std::vector<double> stress_, Cstress_;
   std::vector<double> init_stress_; /* K0 IC; survive revertToStart */
   std::vector<double> init_statev_; /* statev after IC warmup */
   bool has_init_stress_ = false;
-  std::vector<double> tangent_;
+  std::vector<double> tangent_, Ctangent_, init_tangent_;
   std::vector<double> statev_, Cstatev_;
 
 #ifdef GEO2D_HAVE_OPENSEES

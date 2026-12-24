@@ -72,14 +72,27 @@ MohrCoulomb(matObj *thisObj, modelState *model, double *strain, double *tang,
     if (OPS_GetIntInput(&numData, &tag) < 0) { *result = -1; return; }
 
     nRem = OPS_GetNumRemainingInputArgs();
-    if (nRem < 6) {
-      OPS_Error("MohrCoulomb: need c phi(deg) psi(deg) E nu rho [sxx syy szz sxy]\n", 1);
+    if (nRem != 6 && nRem != 10) {
+      OPS_Error("MohrCoulomb: need 6 or 10 args: c phi(deg) psi(deg) E nu rho [sxx syy szz sxy]\n", 1);
       *result = -1;
       return;
     }
-    want = (nRem >= 10) ? 10 : 6;
+    want = nRem;
     numData = want;
     if (OPS_GetDoubleInput(&numData, buf) < 0) { *result = -1; return; }
+    for (i = 0; i < want; ++i) {
+      if (!isfinite(buf[i])) {
+        OPS_Error("MohrCoulomb: non-finite input parameter\n", 1);
+        *result = -1;
+        return;
+      }
+    }
+    if (buf[0] < 0.0 || buf[1] < 0.0 || buf[1] >= 90.0 || buf[2] < 0.0 || buf[2] > buf[1] ||
+        buf[3] <= 0.0 || buf[4] < 0.0 || buf[4] >= 0.5) {
+      OPS_Error("MohrCoulomb: invalid parameter range (need c>=0, 0<=phi<90, 0<=psi<=phi, E>0, 0<=nu<0.5)\n", 1);
+      *result = -1;
+      return;
+    }
 
     thisObj->tag = tag;
     thisObj->nParam = want;

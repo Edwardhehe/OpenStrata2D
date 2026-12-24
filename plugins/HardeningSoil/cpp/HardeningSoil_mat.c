@@ -27,46 +27,6 @@
 
 static int g_hs_mat_banner = 0;
 
-typedef struct HSReg {
-  matObj *key;
-  void *handle;
-  struct HSReg *next;
-} HSReg;
-
-static HSReg *g_hs_reg = 0;
-
-static void *hs_reg_find(matObj *key)
-{
-  HSReg *n;
-  for (n = g_hs_reg; n; n = n->next)
-    if (n->key == key) return n->handle;
-  return 0;
-}
-
-static void hs_reg_put(matObj *key, void *handle)
-{
-  HSReg *n = (HSReg *)malloc(sizeof(HSReg));
-  if (!n) return;
-  n->key = key;
-  n->handle = handle;
-  n->next = g_hs_reg;
-  g_hs_reg = n;
-}
-
-static void hs_reg_erase(matObj *key)
-{
-  HSReg **pp = &g_hs_reg;
-  while (*pp) {
-    if ((*pp)->key == key) {
-      HSReg *dead = *pp;
-      *pp = dead->next;
-      free(dead);
-      return;
-    }
-    pp = &(*pp)->next;
-  }
-}
-
 static void *hs_get_or_create(matObj *obj)
 {
   void *h;
@@ -75,7 +35,7 @@ static void *hs_get_or_create(matObj *obj)
   double sig4[4];
   int i;
   if (!obj || !obj->theParam) return 0;
-  h = hs_reg_find(obj);
+  h = HS_RegFind(obj);
   if (h) return h;
   for (i = 0; i < 16; ++i) props[i] = obj->theParam[i];
   rho = (obj->nParam >= 17) ? obj->theParam[16] : 0.0;
@@ -86,11 +46,17 @@ static void *hs_get_or_create(matObj *obj)
     sig4[1] = obj->theParam[18];
     sig4[2] = obj->theParam[19];
     sig4[3] = obj->theParam[20];
-    if (sig4[0] != 0.0 || sig4[1] != 0.0 || sig4[2] != 0.0 || sig4[3] != 0.0)
-      (void)HS_SetCommitStress(h, sig4, 4);
-  } else {
+    if (sig4[0] != 0.0 || sig4[1] != 0.0 || sig4[2] != 0.0 || sig4[3] != 0.0) {
+      if (HS_SetCommitStress(h, sig4, 4) != 0) {
+        HS_Destroy(h);
+        return 0;
+      }
+    }
   }
-  hs_reg_put(obj, h);
+  if (HS_RegPut(obj, h) != 0) {
+    HS_Destroy(h);
+    return 0;
+  }
   obj->matObjectPtr = h;
   return h;
 }
@@ -145,17 +111,15 @@ HardeningSoil(matObj *thisObj, modelState *model, double *strain, double *tang,
     if (OPS_GetIntInput(&numData, &tag) < 0) { *result = -1; return; }
 
     nRem = OPS_GetNumRemainingInputArgs();
-    if (nRem < 16) {
-      OPS_Error("HardeningSoil: need 16 props [+ optional rho] [+ optional sxx syy s33 sxy]\n", 1);
+    if (nRem != 16 && nRem != 17 && nRem != 21) {
+      OPS_Error("HardeningSoil: need 16, 17, or 21 args: 16 props [+ rho] [+ sxx syy s33 sxy]\n", 1);
       *result = -1;
       return;
     }
     {
       double buf2[21];
-      int want = 16;
+      int want = nRem;
       double sig4[4];
-      if (nRem >= 17) want = 17;
-      if (nRem >= 21) want = 21;
       numData = want;
       if (OPS_GetDoubleInput(&numData, buf2) < 0) { *result = -1; return; }
       for (i = 0; i < 16; ++i) props[i] = buf2[i];
@@ -177,6 +141,12 @@ HardeningSoil(matObj *thisObj, modelState *model, double *strain, double *tang,
         thisObj->theParam[19] = buf2[19];
         thisObj->theParam[20] = buf2[20];
       }
+      if (thisObj->cState && thisObj->tState) {
+        for (i = 0; i < 4; ++i) {
+          thisObj->cState[i] = 0.0;
+          thisObj->tState[i] = 0.0;
+        }
+      }
       thisObj->matObjectPtr = 0;
 
       handle = HS_Create(tag, props, rho, 4);
@@ -187,14 +157,24 @@ HardeningSoil(matObj *thisObj, modelState *model, double *strain, double *tang,
       }
       if (want >= 21) {
         sig4[0] = buf2[17]; sig4[1] = buf2[18]; sig4[2] = buf2[19]; sig4[3] = buf2[20];
-        if (sig4[0] != 0.0 || sig4[1] != 0.0 || sig4[2] != 0.0 || sig4[3] != 0.0)
-          (void)HS_SetCommitStress(handle, sig4, 4);
-      } else {
+        if (sig4[0] != 0.0 || sig4[1] != 0.0 || sig4[2] != 0.0 || sig4[3] != 0.0) {
+          if (HS_SetCommitStress(handle, sig4, 4) != 0) {
+            HS_Destroy(handle);
+            OPS_Error("HardeningSoil: HS_SetCommitStress failed\n", 1);
+            *result = -1;
+            return;
+          }
+        }
       }
-      hs_reg_put(thisObj, handle);
+      if (HS_RegPut(thisObj, handle) != 0) {
+        HS_Destroy(handle);
+        OPS_Error("HardeningSoil: handle registration failed\n", 1);
+        *result = -1;
+        return;
+      }
       thisObj->matObjectPtr = handle;
     }
-        thisObj->matType = OPS_PLANESTRAIN_TYPE;
+    thisObj->matType = OPS_PLANESTRAIN_TYPE;
     /* OpenSees 3.8 WrapperND: *result==0 on success; type lives in matType */
     *result = 0;
     return;
@@ -203,11 +183,8 @@ HardeningSoil(matObj *thisObj, modelState *model, double *strain, double *tang,
   if (!thisObj) { *result = -1; return; }
 
   if (*isw == ISW_DELETE) {
-    handle = hs_reg_find(thisObj);
-    if (handle) {
-      HS_Destroy(handle);
-      hs_reg_erase(thisObj);
-    }
+    handle = HS_RegErase(thisObj);
+    if (handle) HS_Destroy(handle);
     thisObj->matObjectPtr = 0;
     return;
   }
@@ -220,25 +197,45 @@ HardeningSoil(matObj *thisObj, modelState *model, double *strain, double *tang,
   }
 
   if (*isw == ISW_COMMIT) {
-    *result = HS_CommitState(handle);
+    int rc = HS_CommitState(handle);
+    if (rc == 0 && thisObj->cState && thisObj->tState) {
+      int i;
+      for (i = 0; i < thisObj->nState; ++i)
+        thisObj->cState[i] = thisObj->tState[i];
+    }
+    *result = rc;
     return;
   }
   if (*isw == ISW_REVERT) {
-    *result = HS_RevertToLastCommit(handle);
+    int rc = HS_RevertToLastCommit(handle);
+    if (rc == 0 && thisObj->cState && thisObj->tState) {
+      int i;
+      for (i = 0; i < thisObj->nState; ++i)
+        thisObj->tState[i] = thisObj->cState[i];
+    }
+    *result = rc;
     return;
   }
   if (*isw == ISW_REVERT_TO_START) {
-    *result = HS_RevertToStart(handle);
+    int rc = HS_RevertToStart(handle);
+    if (rc == 0 && thisObj->cState && thisObj->tState) {
+      int i;
+      for (i = 0; i < thisObj->nState; ++i) {
+        thisObj->cState[i] = 0.0;
+        thisObj->tState[i] = 0.0;
+      }
+    }
     /* OpenSees analysis start wipes stress; re-seed K0 IC from theParam. */
-    if (*result == 0 && thisObj->nParam >= 21) {
+    if (rc == 0 && thisObj->nParam >= 21) {
       double sig4[4];
       sig4[0] = thisObj->theParam[17];
       sig4[1] = thisObj->theParam[18];
       sig4[2] = thisObj->theParam[19];
       sig4[3] = thisObj->theParam[20];
       if (sig4[0] != 0.0 || sig4[1] != 0.0 || sig4[2] != 0.0 || sig4[3] != 0.0)
-        (void)HS_SetCommitStress(handle, sig4, 4);
+        rc = HS_SetCommitStress(handle, sig4, 4);
     }
+    *result = rc;
     return;
   }
   if (*isw == ISW_FORM_TANG_AND_RESID) {

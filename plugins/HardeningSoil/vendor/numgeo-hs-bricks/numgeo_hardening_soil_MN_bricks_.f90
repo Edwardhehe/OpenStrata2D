@@ -304,7 +304,7 @@ module material_hardening_soil_MN_bricks_
       ! discard the whole-increment brick trial update; the bricks are re-driven per sub-increment
       Gm = Gm0 ; sn = sn0 ; snb = snb0
       
-      nsub = max(int(norm2(dstrain)/5e-6_rk),10)
+      nsub = min(max(int(norm2(dstrain)/5e-6_rk),10), 10000)
       dstrain_sub = dstrain/real(nsub, kind=rk)
       
       
@@ -652,8 +652,8 @@ module material_hardening_soil_MN_bricks_
        print *, "sin_psi_mob_trial: ", sin_psi_mob_trial
        print *, "sin_psi_mob: ", sin_psi_mob
        print *, "Gm: ", Gm, " Gref_t: ", Gref_t, " E_t: ", E_t
-       ! NB: a cut-back signal (pnewdt < 1) would be preferable to a hard stop once the interface supports it
-       error stop "hardening_soil_MN_bricks: NaN in stress (see diagnostics above)"
+       ! Return cleanly with NaN stress so hs_c_api reports ierr != 0 for host step cut-back instead of aborting process
+       return
      end if
      
      call commit_brick_state(statev,nstatev,Gm,n_bricks,sn,snb)
@@ -1437,13 +1437,14 @@ module material_hardening_soil_MN_bricks_
     real(rk), intent(in) :: gammapss0
     real(rk) :: fs
 
-    real(rk) :: eta_phi, eta_phi_mob
+    real(rk) :: eta_phi, eta_phi_mob, spm_safe
     real(rk) :: mobilization_factor
   
     ! Stress ratio terms: (1 - sin(angle)) / sin(angle)
-    eta_phi  = (1.0_rk - sin_phi)  / sin_phi
-    eta_phi_mob = (1.0_rk - sin_phi_mob) / sin_phi_mob
-    mobilization_factor = (eta_phi_mob - Rf * eta_phi) * sin_phi_mob / (1.0_rk - sin_phi_mob)
+    spm_safe = max(1.0e-12_rk, min(1.0_rk - 1.0e-12_rk, sin_phi_mob))
+    eta_phi  = (1.0_rk - sin_phi)  / max(1.0e-12_rk, sin_phi)
+    eta_phi_mob = (1.0_rk - spm_safe) / spm_safe
+    mobilization_factor = (eta_phi_mob - Rf * eta_phi) * spm_safe / (1.0_rk - spm_safe)
   
     fs = 1.5_rk * q / Ei - (1.5_rk * q / Eur + gammapss0) * mobilization_factor
   
@@ -1468,8 +1469,14 @@ module material_hardening_soil_MN_bricks_
     real(rk), intent(in) :: chi
     real(rk), intent(in) :: apex
     real(rk) :: sin_phi_mob
+    real(rk) :: denom
 
-    sin_phi_mob = 3.0_rk * q / (6.0_rk * chi * (p + apex) + q)
+    denom = 6.0_rk * chi * (p + apex) + q
+    if (abs(denom) < 1.0e-15_rk) then
+      sin_phi_mob = 0.0_rk
+    else
+      sin_phi_mob = 3.0_rk * q / denom
+    end if
 
   end function mob_sin_phi
 
@@ -1696,7 +1703,7 @@ module material_hardening_soil_MN_bricks_
       
     else
       
-      eta = dabs(q / (p + apex))
+      eta = dabs(q / max(1.0e-12_rk, abs(p + apex)))
       denom = Mcs * sin_phi_mob * (1.0_rk - sin_phi_cs)
       if (abs(denom) < 1.0e-12_rk) denom = sign(1.0e-12_rk, denom)
       
@@ -1976,7 +1983,7 @@ module material_hardening_soil_MN_bricks_
     
     ! sub-incrementation: shear strain invariant per sub-increment limited to GAMMA_SUB_MAX
     gam_inc = strain_gamma_invariant(dsn_total)
-    nsub = max(1_ik, ceiling(gam_inc/GAMMA_SUB_MAX, kind=ik))
+    nsub = min(10000_ik, max(1_ik, ceiling(min(gam_inc/GAMMA_SUB_MAX, 10000.0_rk), kind=ik)))
     
     dsn_sub = dsn_total/real(nsub, kind=rk)
     dstrain_sub = dstrain/real(nsub, kind=rk)
@@ -3062,6 +3069,8 @@ module material_hardening_soil_MN_bricks_
     ! Yield function and hardening variables
     real(rk) :: fs_trial, fc_trial, fs, fc
     real(rk) :: gammapss0, gammapss, pp0, pp
+    integer(ik) :: iter_oed
+    integer(ik), parameter :: MAX_OED_ITER = 100000_ik
     
     
     ! Initialize hardening variables
@@ -3124,7 +3133,9 @@ module material_hardening_soil_MN_bricks_
     fc_trial = yield_function_fc(p_trial, q_trial, pp0, chi, mat%alpha, mat%apex)
     
     ! Main loading loop (oedometer simulation)
-    do while (stress(2) >= -mat%pref)
+    iter_oed = 0_ik
+    do while (stress(2) >= -mat%pref .and. iter_oed < MAX_OED_ITER)
+      iter_oed = iter_oed + 1_ik
       
       stress_trial = stress
       

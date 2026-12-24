@@ -19,13 +19,13 @@ function Find-Exe($names) {
   return $null
 }
 
-# Prefer MSYS2 ucrt64 on PATH
+# Fallback MSYS2 paths appended after user PATH
 $mingwBins = @(
   "C:\msys64\ucrt64\bin",
   "C:\msys64\mingw64\bin"
 )
 foreach ($b in $mingwBins) {
-  if (Test-Path $b) { $env:PATH = "$b;$env:PATH" }
+  if (Test-Path $b) { $env:PATH = "$env:PATH;$b" }
 }
 
 $CC = Find-Exe @("gcc", "clang")
@@ -65,10 +65,11 @@ try {
   if ($CopyToArtifacts) {
     $repo = Split-Path -Parent (Split-Path -Parent $Root)  # repository root
     $art = Join-Path $repo "artifacts\solvers"
-    if (Test-Path $art) {
-      Copy-Item $dll (Join-Path $art "MohrCoulomb.dll") -Force
-      Write-Host "Copied -> $art\MohrCoulomb.dll"
+    if (-not (Test-Path $art)) {
+      throw "CopyToArtifacts target directory does not exist: $art"
     }
+    Copy-Item $dll (Join-Path $art "MohrCoulomb.dll") -Force
+    Write-Host "Copied -> $art\MohrCoulomb.dll"
   }
 }
 finally {

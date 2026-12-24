@@ -291,18 +291,22 @@ module compatibility_numgeo_
     implicit none
     real(r8), intent(in) :: A(4,4)   !! Matrix
     real(r8)             :: B(4,4)   !! Inverse matrix
-    real(r8)             :: detinv
+    real(r8)             :: det, detinv
 
     ! Inverse determinant of the matrix
-    detinv = &
-      1.0_r8 / ( A(1,1)*(A(2,2)*(A(3,3)*A(4,4)-A(3,4)*A(4,3))+A(2,3)*(A(3,4)*A(4,2) &
+    det = A(1,1)*(A(2,2)*(A(3,3)*A(4,4)-A(3,4)*A(4,3))+A(2,3)*(A(3,4)*A(4,2) &
                          -A(3,2)*A(4,4))+A(2,4)*(A(3,2)*A(4,3)-A(3,3)*A(4,2)))      &
                - A(1,2)*(A(2,1)*(A(3,3)*A(4,4)-A(3,4)*A(4,3))+A(2,3)*(A(3,4)*A(4,1) &
                          -A(3,1)*A(4,4))+A(2,4)*(A(3,1)*A(4,3)-A(3,3)*A(4,1)))      &
                + A(1,3)*(A(2,1)*(A(3,2)*A(4,4)-A(3,4)*A(4,2))+A(2,2)*(A(3,4)*A(4,1) &
                          -A(3,1)*A(4,4))+A(2,4)*(A(3,1)*A(4,2)-A(3,2)*A(4,1)))      &
                - A(1,4)*(A(2,1)*(A(3,2)*A(4,3)-A(3,3)*A(4,2))+A(2,2)*(A(3,3)*A(4,1) &
-                         -A(3,1)*A(4,3))+A(2,3)*(A(3,1)*A(4,2)-A(3,2)*A(4,1))) )
+                         -A(3,1)*A(4,3))+A(2,3)*(A(3,1)*A(4,2)-A(3,2)*A(4,1)))
+    if (abs(det) < 1.0e-30_r8) then
+      B = 0.0_r8
+      return
+    end if
+    detinv = 1.0_r8 / det
 
     ! Inverse of the matrix
     B(1,1) = A(2,2)*(A(3,3)*A(4,4)-A(3,4)*A(4,3))+A(2,3)*(A(3,4)*A(4,2)-A(3,2)*A(4,4))+A(2,4)*(A(3,2)*A(4,3)-A(3,3)*A(4,2))
@@ -374,6 +378,10 @@ module compatibility_numgeo_
 
       ! Normalise the pivot row
       pivot  = M(k,k)
+      if (abs(pivot) < 1.0e-30_r8) then
+        B = 0.0_r8
+        return
+      end if
       M(k,:) = M(k,:) / pivot
       B(k,:) = B(k,:) / pivot
 

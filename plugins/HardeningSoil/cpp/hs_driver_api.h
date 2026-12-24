@@ -41,6 +41,11 @@ HS_DRV_EXPORT int HS_GetProps(void *handle, double *props16);
 HS_DRV_EXPORT const char *HardeningSoil_Version(void);
 HS_DRV_EXPORT int localInit(void);
 
+/* Thread-safe O(1) matObj* -> handle registry for HardeningSoil_mat.c. */
+HS_DRV_EXPORT void *HS_RegFind(const void *key);
+HS_DRV_EXPORT int HS_RegPut(const void *key, void *handle);
+HS_DRV_EXPORT void *HS_RegErase(const void *key);
+
 #ifdef __cplusplus
 }
 #endif
