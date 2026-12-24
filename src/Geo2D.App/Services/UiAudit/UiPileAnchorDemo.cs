@@ -196,7 +196,7 @@ public static class UiPileAnchorDemo
         double PixelSize() => vp.Camera is OrthographicCamera oc ? oc.Width / Math.Max(vp.ActualWidth, 1) : 0.05;
         Point W2S(V2 w)
         {
-            var oc = (OrthographicCamera)vp.Camera;
+            var oc = (OrthographicCamera)vp.Camera!;
             var s = PixelSize();
             return vp.PointToScreen(new Point((w.X - oc.Position.X) / s + vp.ActualWidth / 2, -(w.Y - oc.Position.Y) / s + vp.ActualHeight / 2));
         }
@@ -655,13 +655,14 @@ public static class UiPileAnchorDemo
 
             // ================= 13 施工步 =================
             Caption("⑬ 施工步：初始地应力 → 激活围护桩 → 坑外超载 → 开挖−2 → 锚杆1 → 开挖−4 → 锚杆2 → 开挖−6");
-            var pileIds = vm.Project.StructMembers
-                .Where(m => vm.Project.StructTemplates.FirstOrDefault(t => t.Id == m.TemplateId)?.Type != "anchor")
+            var proj = vm.Project!;
+            var pileIds = proj.StructMembers
+                .Where(m => proj.StructTemplates.FirstOrDefault(t => t.Id == m.TemplateId)?.Type != "anchor")
                 .Select(m => m.Id).ToList();
-            var anchorIds = vm.Project.StructMembers
-                .Where(m => vm.Project.StructTemplates.FirstOrDefault(t => t.Id == m.TemplateId)?.Type == "anchor")
+            var anchorIds = proj.StructMembers
+                .Where(m => proj.StructTemplates.FirstOrDefault(t => t.Id == m.TemplateId)?.Type == "anchor")
                 .Select(m => m.Id).ToList();
-            var anchorNames = anchorIds.Select(id => vm.Project.StructMembers.First(m => m.Id == id).Name).ToList();
+            var anchorNames = anchorIds.Select(id => proj.StructMembers.First(m => m.Id == id).Name).ToList();
             L("pileIds=" + string.Join(",", pileIds) + " anchorIds=" + string.Join(",", anchorIds) + " names=" + string.Join(",", anchorNames));
             if (pileIds.Count == 0) L("FAIL 未析取到围护桩构件");
             if (anchorIds.Count < 2) L("FAIL 锚杆构件不足 2 根");

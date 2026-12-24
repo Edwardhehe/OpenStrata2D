@@ -114,11 +114,15 @@ public sealed class ProjectDbService
         };
 
         using var conn = Open(dbPath);
-        EnsureGeo2DDatabase(conn, dbPath);
-        Exec(conn, RefinementSql);
-        Exec(conn, GeoSql);
-        EnsureMeshTables(conn);
-        EnsureStep2Schema(conn);
+        using (var tx = conn.BeginTransaction())
+        {
+            EnsureGeo2DDatabase(conn, dbPath);
+            Exec(conn, RefinementSql);
+            Exec(conn, GeoSql);
+            EnsureMeshTables(conn);
+            EnsureStep2Schema(conn);
+            tx.Commit();
+        }
         data.Meta = ReadMeta(conn);
         data.Materials = ReadMaterials(conn);
         data.Regions = ReadRegions(conn);
@@ -517,10 +521,11 @@ public sealed class ProjectDbService
             notes       TEXT
         );
         CREATE TABLE IF NOT EXISTS load_cases (
-            id    INTEGER PRIMARY KEY,
-            name  TEXT NOT NULL,
-            stage INTEGER NOT NULL DEFAULT 1,      -- 预留：多步加载顺序
-            notes TEXT
+            id           INTEGER PRIMARY KEY,
+            name         TEXT NOT NULL,
+            stage        INTEGER NOT NULL DEFAULT 1,      -- 预留：多步加载顺序
+            notes        TEXT,
+            stage_set_id INTEGER
         );
         CREATE TABLE IF NOT EXISTS load_combos (
             id   INTEGER PRIMARY KEY,
@@ -605,6 +610,8 @@ public sealed class ProjectDbService
         var scols = TableCols(conn, "stages");
         foreach (var (col, type) in StageExtraCols)
             if (!scols.Contains(col)) Exec(conn, $"ALTER TABLE stages ADD COLUMN {col} {type}");
+        if (!TableCols(conn, "load_cases").Contains("stage_set_id"))
+            Exec(conn, "ALTER TABLE load_cases ADD COLUMN stage_set_id INTEGER");
         if (!TableCols(conn, "materials").Contains("k0")) Exec(conn, "ALTER TABLE materials ADD COLUMN k0 REAL");
         if (!TableCols(conn, "materials").Contains("k")) Exec(conn, "ALTER TABLE materials ADD COLUMN k REAL");
         if (!TableCols(conn, "materials").Contains("props_json")) Exec(conn, "ALTER TABLE materials ADD COLUMN props_json TEXT");
@@ -628,6 +635,8 @@ public sealed class ProjectDbService
         if (tcols.Count > 0 && !tcols.Contains("contact_kn")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN contact_kn REAL");
         if (tcols.Count > 0 && !tcols.Contains("contact_kt")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN contact_kt REAL");
         if (tcols.Count > 0 && !tcols.Contains("contact_mu0_init")) Exec(conn, "ALTER TABLE struct_templates ADD COLUMN contact_mu0_init INTEGER");
+        Exec(conn, AnalysisCaseSql);
+        EnsureAnalysisCaseConvColumns(conn);
     }
 
     private static HashSet<string> TableCols(SqliteConnection conn, string table)

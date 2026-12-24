@@ -19,7 +19,7 @@
   },
   "triaxial_schanz1999_cd300_ctypes_CTC": {
     "driver": "ctypes_HS_Create_ntens6_CTC",
-    "dll": "D:\\102 振动分析\\09 opensees分析\\Geo2D\\plugins\\HardeningSoil\\build\\windows\\HardeningSoil.dll",
+    "dll": "plugins/HardeningSoil/build/windows/HardeningSoil.dll",
     "version": "HardeningSoil/0.3.0-opensees-ndmaterial (numgeo HS-MN-Bricks)",
     "sigma3": 300.0,
     "qf_theory": 761.5157565293018,
@@ -55,7 +55,7 @@
   },
   "triaxial_benz_dense_cd300_ctypes_CTC": {
     "driver": "ctypes_HS_Create_ntens6_CTC",
-    "dll": "D:\\102 振动分析\\09 opensees分析\\Geo2D\\plugins\\HardeningSoil\\build\\windows\\HardeningSoil.dll",
+    "dll": "plugins/HardeningSoil/build/windows/HardeningSoil.dll",
     "version": "HardeningSoil/0.3.0-opensees-ndmaterial (numgeo HS-MN-Bricks)",
     "sigma3": 300.0,
     "qf_theory": 1213.8535642737984,

@@ -179,7 +179,7 @@ public static class UiPilePitDemo
         double PixelSize() => vp.Camera is OrthographicCamera oc ? oc.Width / Math.Max(vp.ActualWidth, 1) : 0.05;
         Point W2S(V2 w)
         {
-            var oc = (OrthographicCamera)vp.Camera;
+            var oc = (OrthographicCamera)vp.Camera!;
             var s = PixelSize();
             return vp.PointToScreen(new Point((w.X - oc.Position.X) / s + vp.ActualWidth / 2, -(w.Y - oc.Position.Y) / s + vp.ActualHeight / 2));
         }

@@ -305,11 +305,11 @@ public static class EigenCsharpSolve
         {
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 5) continue;
-            if (!double.TryParse(parts[0], NumberStyles.Float, inv, out var modeD)) continue;
-            if (!double.TryParse(parts[1], NumberStyles.Float, inv, out var lam)) continue;
-            if (!double.TryParse(parts[2], NumberStyles.Float, inv, out var omega)) continue;
-            if (!double.TryParse(parts[3], NumberStyles.Float, inv, out var freq)) continue;
-            if (!double.TryParse(parts[4], NumberStyles.Float, inv, out var period)) continue;
+            if (!double.TryParse(parts[0], NumberStyles.Float, inv, out var modeD) || !double.IsFinite(modeD)) continue;
+            if (!double.TryParse(parts[1], NumberStyles.Float, inv, out var lam) || !double.IsFinite(lam)) continue;
+            if (!double.TryParse(parts[2], NumberStyles.Float, inv, out var omega) || !double.IsFinite(omega)) continue;
+            if (!double.TryParse(parts[3], NumberStyles.Float, inv, out var freq) || !double.IsFinite(freq)) continue;
+            if (!double.TryParse(parts[4], NumberStyles.Float, inv, out var period) || !double.IsFinite(period)) continue;
             rows.Add(new ModeRow
             {
                 Mode = (int)modeD, Lambda = lam, Omega = omega, FreqHz = freq, PeriodS = period
@@ -329,10 +329,10 @@ public static class EigenCsharpSolve
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 4) continue;
             if (parts[0].Equals("mode", StringComparison.OrdinalIgnoreCase)) continue;
-            if (!double.TryParse(parts[0], NumberStyles.Float, inv, out var modeD)) continue;
-            if (!double.TryParse(parts[1], NumberStyles.Float, inv, out var nodeD)) continue;
-            if (!double.TryParse(parts[2], NumberStyles.Float, inv, out var ux)) continue;
-            if (!double.TryParse(parts[3], NumberStyles.Float, inv, out var uy)) continue;
+            if (!double.TryParse(parts[0], NumberStyles.Float, inv, out var modeD) || !double.IsFinite(modeD)) continue;
+            if (!double.TryParse(parts[1], NumberStyles.Float, inv, out var nodeD) || !double.IsFinite(nodeD)) continue;
+            if (!double.TryParse(parts[2], NumberStyles.Float, inv, out var ux) || !double.IsFinite(ux)) continue;
+            if (!double.TryParse(parts[3], NumberStyles.Float, inv, out var uy) || !double.IsFinite(uy)) continue;
             var mode = (int)modeD;
             var node = (int)nodeD;
             if (!outMap.TryGetValue(mode, out var map))

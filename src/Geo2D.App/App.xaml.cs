@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using Geo2D.App.Services;
 using Geo2D.App.ViewModels;
@@ -68,17 +68,37 @@ public partial class App : Application
         ProjectSaveHotkey.Register();
         BindingCommit.Register();
 
-        // 任何未处理异常：写日志 + 提示，不让进程崩溃（自动化模式下照常写 --log 并以 1 退出）
+        // 任何未处理异常：写日志 + 提示，致命系统异常不吞掉（自动化模式下照常写 --log 并以 1 退出）
         DispatcherUnhandledException += (_, ex) =>
         {
+            var isFatal = ex.Exception is OutOfMemoryException or StackOverflowException or AccessViolationException;
             try
             {
                 vm?.AppendLog(Loc.Get("Err.Unhandled", ex.Exception.GetType().Name, ex.Exception.Message));
-                if (vm is not { Headless: true })
+                if (!isFatal && vm is not { Headless: true })
                     MessageBox.Show(ex.Exception.Message, Loc.Get("Err.App"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             catch { /* 异常处理器自身不能再抛 */ }
-            ex.Handled = true;
+            if (!isFatal)
+                ex.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) =>
+        {
+            try
+            {
+                var err = ex.ExceptionObject as Exception;
+                vm?.AppendLog(Loc.Get("Err.Unhandled", err?.GetType().Name ?? "Unhandled", err?.Message ?? ex.ExceptionObject?.ToString() ?? ""));
+            }
+            catch { }
+        };
+        TaskScheduler.UnobservedTaskException += (_, ex) =>
+        {
+            try
+            {
+                vm?.AppendLog(Loc.Get("Err.Unhandled", ex.Exception.GetType().Name, ex.Exception.GetBaseException().Message));
+                ex.SetObserved();
+            }
+            catch { }
         };
 
         vm = new MainViewModel();

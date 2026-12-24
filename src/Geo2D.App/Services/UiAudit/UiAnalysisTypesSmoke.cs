@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -202,7 +202,7 @@ public static class UiAnalysisTypesSmoke
                 Chk("G converged", !g.TryGetProperty("converged", out var cv) || cv.ValueKind != JsonValueKind.False);
                 Chk("G modes array", g.TryGetProperty("modes", out var md) && md.ValueKind == JsonValueKind.Array && md.GetArrayLength() >= 1,
                     g.TryGetProperty("modes", out var md2) ? md2.GetArrayLength().ToString() : "missing");
-                Chk("G mode persisted", vm.Project.AnalysisMode == "eigen", vm.Project.AnalysisMode);
+                Chk("G mode persisted", vm.Project?.AnalysisMode == "eigen", vm.Project?.AnalysisMode ?? "");
             }
         }
         catch (Exception ex) { Chk("Z99", false, ex.GetType().Name + ": " + ex.Message + " " + ex.StackTrace); }

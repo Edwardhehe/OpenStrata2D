@@ -65,8 +65,8 @@ public static class PostResultFill
             string[] parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 7) continue;
             if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var tag)) continue;
-            if (!double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var i1)) continue;
-            if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out var ns)) continue;
+            if (!double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var i1) || !double.IsFinite(i1)) continue;
+            if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out var ns) || !double.IsFinite(ns)) continue;
             if (sum.TryGetValue(tag, out var acc))
                 sum[tag] = (acc.I1 + i1, acc.Ns + ns, acc.N + 1);
             else
@@ -149,11 +149,11 @@ public static class PostResultFill
             if (parts.Length < 7) continue;
             if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var tag)) continue;
             if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var g)) continue;
-            if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var sxx)) continue;
-            if (!double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var syy)) continue;
-            if (!double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var sxy)) continue;
-            if (!double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var i1)) continue;
-            if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out var ns)) continue;
+            if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var sxx) || !double.IsFinite(sxx)) continue;
+            if (!double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var syy) || !double.IsFinite(syy)) continue;
+            if (!double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var sxy) || !double.IsFinite(sxy)) continue;
+            if (!double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var i1) || !double.IsFinite(i1)) continue;
+            if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out var ns) || !double.IsFinite(ns)) continue;
             list.Add(new PlasticGp(tag, g, sxx, syy, sxy, i1, ns));
         }
         return list;

@@ -445,7 +445,7 @@ public static class UiBcAllSelectAudit
                     Caption($"{c.Type}：视口真实{(mode == "box" ? "框选" : "点选")} {pickedTag}");
                     await Pace(0.5);
 
-                    if (mode == "box" && click != null)
+                    if (mode == "box")
                     {
                         var r = Math.Max(PixelSize() * 18, 0.15);
                         await VBox(new V2(click.Value.X - r, click.Value.Y - r),

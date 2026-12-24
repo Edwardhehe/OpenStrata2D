@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -180,6 +180,7 @@ public static class UiWindowAudit
                 continue;
             }
             var tw = main.ShowTool("load");
+            if (tw == null) continue;
             await Idle(tw);
             SelectTab(tw, 1);
             await Idle(tw);

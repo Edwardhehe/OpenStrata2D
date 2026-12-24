@@ -28,6 +28,8 @@ public static class ContactPost
             if (!double.TryParse(parts[1], inv, out var fx) || !double.TryParse(parts[2], inv, out var fy)
                 || !double.TryParse(parts[3], inv, out var gap) || !double.TryParse(parts[4], inv, out var pressure))
                 continue;
+            if (!double.IsFinite(fx) || !double.IsFinite(fy) || !double.IsFinite(gap) || !double.IsFinite(pressure))
+                continue;
             arr.Add(new JsonObject
             {
                 ["tag"] = tag,

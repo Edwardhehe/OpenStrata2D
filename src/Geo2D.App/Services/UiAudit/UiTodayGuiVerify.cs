@@ -165,7 +165,7 @@ public static class UiTodayGuiVerify
             tool.DefineStagesCommand.Execute(null);
             await Idle(); await Task.Delay(300); await Idle();
             sw = main.Tool("stage") as StageWindow;
-            st = sw?.DataContext as StageToolViewModel;
+            st = sw?.DataContext as StageToolViewModel ?? null!;
             var ss = vm.Stages.Where(s => s.StageSetId == seep.Id).ToList();
             if (ss.Count == 0 || !ss[0].Seepage) Issue("C20", "seepage seed");
             else Pass("C20", "seepage seed subtype=" + ss[0].SubType);
@@ -185,7 +185,7 @@ public static class UiTodayGuiVerify
             tool.DefineStagesCommand.Execute(null);
             await Idle(); await Task.Delay(300); await Idle();
             sw = main.Tool("stage") as StageWindow;
-            st = sw?.DataContext as StageToolViewModel;
+            st = sw?.DataContext as StageToolViewModel ?? null!;
             ss = vm.Stages.Where(s => s.StageSetId == slope.Id).ToList();
             if (ss.Count == 0) Issue("C30", "no slope seed");
             else Pass("C30", "slope seed subtype=" + ss[0].SubType);
