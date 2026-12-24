@@ -75,22 +75,23 @@ public partial class MainViewModel
         var disp = System.Windows.Application.Current?.Dispatcher;
         if (disp == null || string.IsNullOrEmpty(keep)) return;
         var shown = keep;
-        disp.BeginInvoke(DispatcherPriority.Loaded, () => PushBoundTargetKind(shown));
+        var gen = ++_boundTargetSyncGen;
+        disp.BeginInvoke(DispatcherPriority.Loaded, () => PushBoundTargetKind(shown, gen));
     }
 
+    private int _boundTargetSyncGen;
+
     /// <summary>强制组合框按当前 Id 重选，不改目标几何。</summary>
-    void PushBoundTargetKind(string kind)
+    void PushBoundTargetKind(string kind, int gen)
     {
-        if (string.IsNullOrEmpty(kind)) return;
+        if (gen != _boundTargetSyncGen || string.IsNullOrEmpty(kind)) return;
         if (!PageTargetKindChoices.Any(c => string.Equals(c.Id, kind, StringComparison.OrdinalIgnoreCase)))
             return;
         _syncingBoundTarget = true;
         try
         {
-            _boundTargetKind = "";
-            OnPropertyChanged(nameof(BoundTargetKind));
-            _boundTargetKind = kind;
-            OnPropertyChanged(nameof(BoundTargetKind));
+            BoundTargetKind = "";
+            BoundTargetKind = kind;
         }
         finally { _syncingBoundTarget = false; }
     }

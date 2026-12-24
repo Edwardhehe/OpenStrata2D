@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -40,6 +40,13 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm && !vm.ConfirmClose())
             e.Cancel = true;
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+            vm.ReleaseProjectLock();
+        base.OnClosed(e);
     }
 
 

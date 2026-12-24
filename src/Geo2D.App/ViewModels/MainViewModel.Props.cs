@@ -248,7 +248,14 @@ public partial class MainViewModel
         if (item.Dim == "2d")
         {
             var f = FaceProps.FirstOrDefault(x => x.Id == item.Id);
-            if (f != null) FaceProps.Remove(f);
+            if (f != null)
+            {
+                FaceProps.Remove(f);
+                foreach (var r in Regions)
+                    if (r.FacePropId == f.Id) r.FacePropId = null;
+                foreach (var r in Project!.Regions)
+                    if (r.FacePropId == f.Id) r.FacePropId = null;
+            }
         }
         else
         {
@@ -311,6 +318,7 @@ public partial class MainViewModel
             t.ContactKn = tpl.ContactKn;
             t.ContactKt = tpl.ContactKt;
             t.ContactIgnoreFrictionInit = tpl.ContactIgnoreFrictionInit;
+            if (!string.IsNullOrWhiteSpace(editor.ColorHex)) t.ColorHex = editor.ColorHex;
             // 1D 构件经 TemplateId 实时读模板；同步模板 E 快照，保证 Equivalent/导出立即用新材料
             PropertyListService.SyncLinePropMaterial(t, Materials);
             ApplyEdits();
@@ -372,19 +380,10 @@ public partial class MainViewModel
                 editor.SetTargets(Drawing.Selection.ToList());
         }
 
-        // 非模态窗打开期间：视口点选/框选后立刻刷新目标字段
-        var prevGeom = Drawing.GeomPicked;
-        void OnGeomPicked()
-        {
-            prevGeom?.Invoke();
-            SyncFromSelection();
-        }
-        void RestoreGeom()
-        {
-            if (Drawing.GeomPicked == OnGeomPicked)
-                Drawing.GeomPicked = prevGeom;
-        }
-        Drawing.GeomPicked = OnGeomPicked;
+        // 非模态窗打开期间：使用多播事件订阅，避免与其他非模态工具窗交错关闭时破坏拾取或内存泄漏
+        void OnGeomPicked() => SyncFromSelection();
+        void RestoreGeom() => Drawing.GeomPicked -= OnGeomPicked;
+        Drawing.GeomPicked += OnGeomPicked;
 
         editor.SyncTargetsRequested += SyncFromSelection;
         editor.PickRequested += () =>

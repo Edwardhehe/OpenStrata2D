@@ -25,7 +25,8 @@ public partial class MainViewModel
     [ObservableProperty] private string _eigenNumModes = "5";
     /// <summary>consistent (default) or lumped continuum mass for eigen.</summary>
     [ObservableProperty] private string _eigenMassModel = "consistent";
-    public IReadOnlyList<ChoiceItem> EigenMassModelChoices { get; } = new ChoiceItem[]
+    private IReadOnlyList<ChoiceItem>? _eigenMassModelChoices;
+    public IReadOnlyList<ChoiceItem> EigenMassModelChoices => _eigenMassModelChoices ??= new ChoiceItem[]
     {
         new("consistent", Loc.Get("Eigen.Mass.Consistent")),
         new("lumped", Loc.Get("Eigen.Mass.Lumped")),

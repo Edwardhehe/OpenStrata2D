@@ -83,7 +83,11 @@ public partial class MainViewModel
         if (arg("--range") is string rg)
         {
             var p = rg.Split(',', StringSplitOptions.TrimEntries);
-            Post.AutoRange = false; Post.MinText = p[0]; Post.MaxText = p[1];
+            if (p.Length >= 2)
+            {
+                Post.AutoRange = false; Post.MinText = p[0]; Post.MaxText = p[1];
+            }
+            else AppendLog(Loc.Get("Err.NotNum", "--range", rg));
         }
         if (arg("--diagram") is string dg && Enum.TryParse<DiagramKind>(dg, true, out var dk)) Post.Diagram = dk;
         if (arg("--dscale") is string ds) Post.DiagramScaleText = ds;

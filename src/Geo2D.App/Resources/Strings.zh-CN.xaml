@@ -571,6 +571,11 @@
   <sys:String x:Key="Sec.Err.Inner">壁厚过大：内径 D−2t 须大于 0。</sys:String>
   <sys:String x:Key="Sec.Err.B">宽度 b 须大于 0。</sys:String>
   <sys:String x:Key="Sec.Err.H">高度 h 须大于 0。</sys:String>
+  <sys:String x:Key="Sec.Err.Area">截面积 A 须大于 0。</sys:String>
+  <sys:String x:Key="Sec.Err.Inertia">惯性矩 I 不能小于 0。</sys:String>
+  <sys:String x:Key="Sec.Err.Type">不支持的截面类型。</sys:String>
+  <sys:String x:Key="Sec.PerMeter">每延米</sys:String>
+  <sys:String x:Key="Sec.Reduction.One">单根</sys:String>
   <sys:String x:Key="Sec.APerM">每延米 A (m²/m)</sys:String>
   <sys:String x:Key="Sec.ASect">截面 A (m²)</sys:String>
   <sys:String x:Key="Sec.IPerM">每延米 I (m⁴/m)</sys:String>

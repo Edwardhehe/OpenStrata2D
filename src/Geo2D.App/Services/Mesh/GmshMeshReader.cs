@@ -107,29 +107,31 @@ public sealed class GmshMeshReader
         // numEntityBlocks numNodes minNodeTag maxNodeTag
         if (i >= lines.Length) return;
         var header = Split(lines[i++]);
-        if (header.Length < 2) return;
+        if (header.Length < 2) throw new InvalidDataException("MSH4 $Nodes 表头格式非法。");
         int numBlocks = ParseInt(header[0]);
+        if (numBlocks < 0) throw new InvalidDataException($"MSH4 节点块数量非法：{numBlocks}");
         for (int b = 0; b < numBlocks; b++)
         {
-            if (i >= lines.Length) return;
+            if (i >= lines.Length) throw new InvalidDataException("MSH4 $Nodes 块意外截断。");
             var bh = Split(lines[i++]);
             // entityDim entityTag parametric numNodesInBlock
-            if (bh.Length < 4) return;
+            if (bh.Length < 4) throw new InvalidDataException("MSH4 节点块表头格式非法。");
             int nInBlock = ParseInt(bh[3]);
-            if (nInBlock < 0 || nInBlock > 5_000_000 || nInBlock > lines.Length - i)
+            if (nInBlock < 0 || nInBlock > 5_000_000 || 2L * nInBlock > lines.Length - i)
                 throw new InvalidDataException($"网格节点块长度非法：{nInBlock}");
             var tags = new int[nInBlock];
             for (int n = 0; n < nInBlock; n++)
             {
-                if (i >= lines.Length) return;
-                tags[n] = ParseInt(Split(lines[i++])[0]);
+                var tp = Split(lines[i++]);
+                if (tp.Length < 1) throw new InvalidDataException("MSH4 节点编号行为空。");
+                tags[n] = ParseInt(tp[0]);
             }
             for (int n = 0; n < nInBlock; n++)
             {
-                if (i >= lines.Length) return;
                 var c = Split(lines[i++]);
+                if (c.Length < 2) throw new InvalidDataException("MSH4 节点坐标行格式非法。");
                 double x = ParseDouble(c[0]);
-                double y = c.Length > 1 ? ParseDouble(c[1]) : 0;
+                double y = ParseDouble(c[1]);
                 double z = c.Length > 2 ? ParseDouble(c[2]) : 0;
                 mesh.Nodes[tags[n]] = (x, y, z);
             }
@@ -143,22 +145,24 @@ public sealed class GmshMeshReader
     {
         if (i >= lines.Length) return;
         var header = Split(lines[i++]);
-        if (header.Length < 1) return;
+        if (header.Length < 1) throw new InvalidDataException("MSH4 $Elements 表头格式非法。");
         int numBlocks = ParseInt(header[0]);
+        if (numBlocks < 0) throw new InvalidDataException($"MSH4 单元块数量非法：{numBlocks}");
         for (int b = 0; b < numBlocks; b++)
         {
-            if (i >= lines.Length) return;
+            if (i >= lines.Length) throw new InvalidDataException("MSH4 $Elements 块意外截断。");
             var bh = Split(lines[i++]);
             // entityDim entityTag elementType numElementsInBlock
-            if (bh.Length < 4) return;
+            if (bh.Length < 4) throw new InvalidDataException("MSH4 单元块表头格式非法。");
             int entityDim = ParseInt(bh[0]);
             int entityTag = ParseInt(bh[1]);
             int elemType = ParseInt(bh[2]);
             int nInBlock = ParseInt(bh[3]);
+            if (nInBlock < 0 || nInBlock > 5_000_000 || nInBlock > lines.Length - i)
+                throw new InvalidDataException($"MSH4 单元块长度非法：{nInBlock}");
             int nodesPer = NodesPerElement(elemType);
             for (int e = 0; e < nInBlock; e++)
             {
-                if (i >= lines.Length) return;
                 var parts = Split(lines[i++]);
                 if (parts.Length < 1 + nodesPer) continue;
                 // only surface elements (2D)
@@ -189,10 +193,15 @@ public sealed class GmshMeshReader
             {
                 i++;
                 if (i >= lines.Length) break;
-                int nNodes = ParseInt(Split(lines[i++])[0]);
-                for (int n = 0; n < nNodes && i < lines.Length; n++)
+                var nh = Split(lines[i++]);
+                if (nh.Length < 1) throw new InvalidDataException("MSH2 $Nodes 计数行为空。");
+                int nNodes = ParseInt(nh[0]);
+                if (nNodes < 0 || nNodes > 5_000_000 || nNodes > lines.Length - i)
+                    throw new InvalidDataException($"MSH2 节点数非法：{nNodes}");
+                for (int n = 0; n < nNodes; n++)
                 {
                     var p = Split(lines[i++]);
+                    if (p.Length < 3) throw new InvalidDataException("MSH2 节点行格式非法。");
                     int tag = ParseInt(p[0]);
                     mesh.Nodes[tag] = (ParseDouble(p[1]), ParseDouble(p[2]), p.Length > 3 ? ParseDouble(p[3]) : 0);
                 }
@@ -203,14 +212,19 @@ public sealed class GmshMeshReader
             {
                 i++;
                 if (i >= lines.Length) break;
-                int nElem = ParseInt(Split(lines[i++])[0]);
-                for (int e = 0; e < nElem && i < lines.Length; e++)
+                var eh = Split(lines[i++]);
+                if (eh.Length < 1) throw new InvalidDataException("MSH2 $Elements 计数行为空。");
+                int nElem = ParseInt(eh[0]);
+                if (nElem < 0 || nElem > 5_000_000 || nElem > lines.Length - i)
+                    throw new InvalidDataException($"MSH2 单元数非法：{nElem}");
+                for (int e = 0; e < nElem; e++)
                 {
                     var p = Split(lines[i++]);
                     // elm-number elm-type number-of-tags <tags...> node-number-list
                     if (p.Length < 4) continue;
                     int elemType = ParseInt(p[1]);
                     int nTags = ParseInt(p[2]);
+                    if (nTags < 0) throw new InvalidDataException($"MSH2 单元标签数非法：{nTags}");
                     int nodesPer = NodesPerElement(elemType);
                     int baseIdx = 3 + nTags;
                     if (p.Length < baseIdx + nodesPer) continue;
@@ -264,7 +278,8 @@ public sealed class GmshMeshReader
         {
             var raw = ReadEntityMapRaw(path);
             if (raw == null) return;
-            foreach (var kv in raw["surface_region"]) mesh.SurfaceRegion[int.Parse(kv.Key)] = kv.Value[0];
+            foreach (var kv in raw["surface_region"])
+                mesh.SurfaceRegion[int.Parse(kv.Key, System.Globalization.CultureInfo.InvariantCulture)] = kv.Value[0];
         }
         catch { }
     }

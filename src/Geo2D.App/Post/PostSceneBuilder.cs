@@ -20,7 +20,7 @@ public static class PostSceneBuilder
         var (lo, hi) = vm.Range(field);
         var unit = PostService.Unit(q);
         // 渗流场无位移，强制 undeformed，避免零位移误开变形开关
-        var sc = (t.IsSeepage || d.IsSeepage) ? 0 : vm.Scale();
+        var sc = t.IsSeepage ? 0 : vm.Scale();
         (double X, double Y) P(long n)
         {
             if (!d.Nodes.TryGetValue(n, out var p))

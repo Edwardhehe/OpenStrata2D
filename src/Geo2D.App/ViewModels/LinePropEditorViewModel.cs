@@ -126,16 +126,28 @@ public partial class LinePropEditorViewModel : ObservableObject
         vm._beamType = beam ? template.Type : "beam";
         vm.KindIndex = beam ? 1 : 0;
         vm.Name = template.Name;
-        var shape = section?.Type == SectionLibrary.Circle ? "circle" : "rect";
+        var isPile = string.Equals(section?.Type, SectionLibrary.Pile, StringComparison.OrdinalIgnoreCase)
+                     || (section == null && string.Equals(template.Type, "pile", StringComparison.OrdinalIgnoreCase));
+        var isWall = string.Equals(section?.Type, SectionLibrary.Wall, StringComparison.OrdinalIgnoreCase)
+                     || (section == null && string.Equals(template.Type, "wall", StringComparison.OrdinalIgnoreCase));
+        var shape = (section?.Type == SectionLibrary.Circle || isPile) ? "circle" : "rect";
         var mat = template.MaterialId is long id ? materials.FirstOrDefault(m => m.Id == id) : null;
         if (beam)
         {
+            var effSpacing = isWall
+                ? 1.0
+                : (section?.PerMeter == true && section.Spacing > 0
+                    ? section.Spacing
+                    : (template.Spacing > 0 ? template.Spacing : 1.0));
+            var effB = isWall ? 1.0 : (section?.B ?? 0.3);
+            var effH = isWall ? (section?.T ?? template.T ?? 0.6) : (section?.H ?? 0.6);
+            var effD = isPile ? (section?.D ?? template.D ?? 0.5) : (section?.D ?? 0.5);
             vm.BeamMaterial = mat;
             vm.BeamShape = shape;
-            vm.BeamSpacing = NumericText.Fmt(template.Spacing > 0 ? template.Spacing : 1);
-            vm.BeamB = NumericText.Fmt(section?.B ?? 0.3); vm.BeamBValue = section?.B ?? 0.3;
-            vm.BeamH = NumericText.Fmt(section?.H ?? 0.6); vm.BeamHValue = section?.H ?? 0.6;
-            vm.BeamD = NumericText.Fmt(section?.D ?? 0.5); vm.BeamDValue = section?.D ?? 0.5;
+            vm.BeamSpacing = NumericText.Fmt(effSpacing);
+            vm.BeamB = NumericText.Fmt(effB); vm.BeamBValue = effB;
+            vm.BeamH = NumericText.Fmt(effH); vm.BeamHValue = effH;
+            vm.BeamD = NumericText.Fmt(effD); vm.BeamDValue = effD;
             vm.InterfaceKind = string.IsNullOrWhiteSpace(template.Interface) ? "bonded" : template.Interface.Trim();
             if (vm.InterfaceKind.Equals("py", StringComparison.OrdinalIgnoreCase)) vm.InterfaceKind = "spring";
             vm.SpringK = NumericText.Fmt(template.K ?? 1e7);

@@ -110,7 +110,7 @@ public partial class MainViewModel
     [RelayCommand]
     private async Task SolveTreeCase(object? payload)
     {
-        if (Project == null) return;
+        if (Project == null || IsBusy) return;
         var ac = payload switch
         {
             AnalysisCaseModel m => Project.AnalysisCases.FirstOrDefault(c => c.Id == m.Id) ?? m,

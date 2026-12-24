@@ -18,9 +18,13 @@ public static class PostService
     };
 
     /// <summary>渗流结果只给渗流量；力学结果给位移/应力（有水位时含孔压/总应力），不含渗流专用量。</summary>
-    public static IReadOnlyList<PostQuantity> Available(PostData d)
+    public static IReadOnlyList<PostQuantity> Available(PostData d) => Available(d, null);
+
+    /// <summary>按当前目标（优先）或数据集类型返回可用物理量列表。</summary>
+    public static IReadOnlyList<PostQuantity> Available(PostData d, PostTarget? t)
     {
-        if (d.IsSeepage)
+        var isSeepage = t?.IsSeepage ?? d.IsSeepage;
+        if (isSeepage)
             return new[] { PostQuantity.TotalHead, PostQuantity.PressureHead, PostQuantity.PorePressure, PostQuantity.HydraulicGradient, PostQuantity.DarcyVelocity };
         var all = Enum.GetValues<PostQuantity>().Where(q => q is not (PostQuantity.TotalHead or PostQuantity.PressureHead or PostQuantity.HydraulicGradient or PostQuantity.DarcyVelocity));
         return d.HasWater ? all.ToList() : all.Where(q => q is not (PostQuantity.SxxTotal or PostQuantity.SyyTotal or PostQuantity.PorePressure)).ToList();
@@ -141,6 +145,7 @@ public static class PostService
     /// <summary>自动变形放大系数：最大位移显示为模型尺寸的 5%。</summary>
     public static double AutoScale(PostData d, PostTarget t)
     {
+        if (d.Nodes.Count == 0) return 1;
         var span = Math.Max(d.Nodes.Values.Max(p => p.X) - d.Nodes.Values.Min(p => p.X), d.Nodes.Values.Max(p => p.Y) - d.Nodes.Values.Min(p => p.Y));
         var um = t.Disp.Values.Select(u => Math.Sqrt(u.Ux * u.Ux + u.Uy * u.Uy)).DefaultIfEmpty(0).Max();
         return um > 1e-15 ? 0.05 * span / um : 1;

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Geo2D.App.Models;
 
 namespace Geo2D.App.Services;
@@ -147,6 +147,8 @@ public sealed class UndoService
         public double SrmMaxFactor { get; set; } = 3.0;
         public double SrmULimitRatio { get; set; } = 0.05;
         public int? LoadSteps { get; set; }
+        public int EigenNumModes { get; set; } = 6;
+        public string EigenMassModel { get; set; } = "consistent";
     }
 
     private static ModelSnap ToSnap(ProjectData p) => new()
@@ -184,6 +186,8 @@ public sealed class UndoService
         SrmMaxFactor = p.SrmMaxFactor,
         SrmULimitRatio = p.SrmULimitRatio,
         LoadSteps = p.LoadSteps,
+        EigenNumModes = p.EigenNumModes,
+        EigenMassModel = p.EigenMassModel,
     };
 
     private static void ApplySnap(ProjectData p, ModelSnap sn)
@@ -221,5 +225,7 @@ public sealed class UndoService
         p.SrmMaxFactor = sn.SrmMaxFactor;
         p.SrmULimitRatio = sn.SrmULimitRatio > 0 ? sn.SrmULimitRatio : 0.05;
         p.LoadSteps = sn.LoadSteps is int n && n > 0 ? n : null;
+        p.EigenNumModes = sn.EigenNumModes > 0 ? sn.EigenNumModes : 6;
+        p.EigenMassModel = string.IsNullOrWhiteSpace(sn.EigenMassModel) ? "consistent" : sn.EigenMassModel;
     }
 }

@@ -567,6 +567,11 @@
   <sys:String x:Key="Sec.Err.Inner">Wall too thick: inner diameter D−2t must be &gt; 0.</sys:String>
   <sys:String x:Key="Sec.Err.B">Width b must be &gt; 0.</sys:String>
   <sys:String x:Key="Sec.Err.H">Height h must be &gt; 0.</sys:String>
+  <sys:String x:Key="Sec.Err.Area">Section area A must be &gt; 0.</sys:String>
+  <sys:String x:Key="Sec.Err.Inertia">Inertia I must be &gt;= 0.</sys:String>
+  <sys:String x:Key="Sec.Err.Type">Unsupported section type.</sys:String>
+  <sys:String x:Key="Sec.PerMeter">Per metre</sys:String>
+  <sys:String x:Key="Sec.Reduction.One">Single</sys:String>
   <sys:String x:Key="Sec.APerM">A per metre (m²/m)</sys:String>
   <sys:String x:Key="Sec.ASect">Section A (m²)</sys:String>
   <sys:String x:Key="Sec.IPerM">I per metre (m⁴/m)</sys:String>

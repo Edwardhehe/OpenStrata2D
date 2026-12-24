@@ -7,17 +7,19 @@ namespace Geo2D.App.Post;
 /// <summary>塑性区：积分点屈服函数 f ≥ −1e−3（摩尔-库仑与硬化土由应力和 c、φ）。</summary>
 public static class PostPlastic
 {
-    public static bool HasDp(PostTarget t) => t.Gauss.Values.Any(g => g.Any(p => p.Yield != null));
+    public static bool HasDp(PostTarget t) =>
+        t.Gauss.Any(kv => !t.Inactive.Contains(kv.Key) && kv.Value.Any(p => p.Yield != null));
 
-    /// <summary>单元屈服积分点比例（仅含可判断屈服的积分点）。</summary>
+    /// <summary>单元屈服积分点比例（仅含可判断屈服的激活单元积分点）。</summary>
     public static Dictionary<long, double> Fractions(PostTarget t) =>
-        t.Gauss.Where(kv => kv.Value.Count > 0 && kv.Value.Any(p => p.Yield != null))
+        t.Gauss.Where(kv => !t.Inactive.Contains(kv.Key) && kv.Value.Count > 0 && kv.Value.Any(p => p.Yield != null))
                .ToDictionary(kv => kv.Key, kv => kv.Value.Count(p => p.Yielded) / (double)kv.Value.Count);
 
     public static (int Elements, int Points, int DpPoints) Count(PostTarget t)
     {
         var f = Fractions(t);
-        return (f.Values.Count(v => v > 0), t.Gauss.Values.Sum(g => g.Count(p => p.Yielded)), t.Gauss.Values.Sum(g => g.Count(p => p.Yield != null)));
+        var active = t.Gauss.Where(kv => !t.Inactive.Contains(kv.Key));
+        return (f.Values.Count(v => v > 0), active.Sum(kv => kv.Value.Count(p => p.Yielded)), active.Sum(kv => kv.Value.Count(p => p.Yield != null)));
     }
 
     public static void Draw(SceneModel scene, PostData d, PostTarget t, Func<long, (double X, double Y)> pos)
@@ -36,13 +38,18 @@ public static class PostPlastic
                 edge.Points.Add(new Point3D(a.X, a.Y, 0.012)); edge.Points.Add(new Point3D(b.X, b.Y, 0.012));
             }
         }
-        // 屈服积分点：白色叉（原始坐标）
+        // 屈服积分点：白色叉（原始坐标，排除已开挖失效单元）
         var gp = new SceneLineGroup { Color = Colors.White, Thickness = 1.2 };
         var tick = 0.003 * Math.Max(1, scene.Extent);
-        foreach (var g in t.Gauss.Values.SelectMany(x => x).Where(p => p.Yielded))
+        foreach (var (etag, pts) in t.Gauss)
         {
-            gp.Points.Add(new Point3D(g.X - tick, g.Y - tick, 0.015)); gp.Points.Add(new Point3D(g.X + tick, g.Y + tick, 0.015));
-            gp.Points.Add(new Point3D(g.X - tick, g.Y + tick, 0.015)); gp.Points.Add(new Point3D(g.X + tick, g.Y - tick, 0.015));
+            if (t.Inactive.Contains(etag)) continue;
+            foreach (var g in pts)
+            {
+                if (!g.Yielded) continue;
+                gp.Points.Add(new Point3D(g.X - tick, g.Y - tick, 0.015)); gp.Points.Add(new Point3D(g.X + tick, g.Y + tick, 0.015));
+                gp.Points.Add(new Point3D(g.X - tick, g.Y + tick, 0.015)); gp.Points.Add(new Point3D(g.X + tick, g.Y - tick, 0.015));
+            }
         }
         if (fill.Triangles.Count > 0) scene.PostFills.Add(fill);
         if (edge.Points.Count > 0) scene.LineGroups.Add(edge);

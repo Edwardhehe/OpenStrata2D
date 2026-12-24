@@ -6,13 +6,14 @@ namespace Geo2D.App.Services;
 public static class PropertyListService
 {
     /// <summary>
-    /// 将结构模板与二维属性按当前顺序重排为 1..n，并改写构件 TemplateId。
+    /// 将结构模板与二维属性按当前顺序重排为 1..n，并改写构件 TemplateId 与区域 FacePropId。
     /// 返回属性列表中可见项数量（1D 桁架/梁 + 2D）。
     /// </summary>
     public static int Renumber(
         IList<StructTemplate> templates,
         IList<FaceProp> faceProps,
-        IEnumerable<StructMember>? members = null)
+        IEnumerable<StructMember>? members = null,
+        IEnumerable<RegionModel>? regions = null)
     {
         var mapTpl = new Dictionary<long, long>();
         for (int i = 0; i < templates.Count; i++)
@@ -29,8 +30,21 @@ public static class PropertyListService
                     m.TemplateId = neu;
             }
         }
+        var mapFace = new Dictionary<long, long>();
         for (int i = 0; i < faceProps.Count; i++)
-            faceProps[i].Id = i + 1;
+        {
+            long neu = i + 1;
+            mapFace[faceProps[i].Id] = neu;
+            faceProps[i].Id = neu;
+        }
+        if (regions != null)
+        {
+            foreach (var r in regions)
+            {
+                if (r.FacePropId is long old && mapFace.TryGetValue(old, out var neu))
+                    r.FacePropId = neu;
+            }
+        }
 
         int visible = templates.Count(t => t.Type is "strut" or "beam") + faceProps.Count;
         return visible;

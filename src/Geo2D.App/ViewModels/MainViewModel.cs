@@ -1038,7 +1038,7 @@ public partial class MainViewModel : ObservableObject
     private void SeedElasticMaterial() => Materials.Add(new MaterialModel
     {
         Id = NextId(Materials.Select(m => m.Id)),
-        Name = $"elastic_{Materials.Count + 1}",
+        Name = GeometryService.UniqueName($"elastic_{Materials.Count + 1}", Materials.Select(m => m.Name)),
         Type = MaterialEditorViewModel.ElasticType,
         E = 30e6, Nu = 0.3, Rho = 1800
     });
@@ -1064,7 +1064,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void DeleteMaterial()
     {
-        if (SelectedMaterial == null) return;
+        if (!IsModelEditable || SelectedMaterial == null) return;
         Materials.Remove(SelectedMaterial);
         RefreshSoilMaterials();
         ApplyEdits();
@@ -1161,7 +1161,7 @@ public partial class MainViewModel : ObservableObject
         if (Project == null) { if (!Headless) MessageBox.Show(Loc.Get("Dlg.NeedProject")); return; }
         Guard(() =>
         {
-            var n = MaterialListService.Renumber(Materials, Regions, FaceProps, StructTemplates);
+            var n = MaterialListService.Renumber(Materials, Regions, FaceProps, StructTemplates, Project.Stages);
             RefreshSoilMaterials();
             CommitProject();
             StatusText = Loc.Get("Mat.Renumber.Done", n);
@@ -1339,9 +1339,11 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddRectRegion()
     {
+        if (!IsModelEditable) return;
         Regions.Add(new RegionModel
         {
-            Id = NextId(Regions.Select(r => r.Id)), Name = $"rect_{Regions.Count + 1}",
+            Id = NextId(Regions.Select(r => r.Id)),
+            Name = GeometryService.UniqueName($"rect_{Regions.Count + 1}", Regions.Select(r => r.Name)),
             MaterialId = null, GeomType = "rectangle",
             X0 = SketchX0, Y0 = SketchY0, Width = SketchW, Height = SketchH
         });
@@ -1351,6 +1353,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddPolylineRegion()
     {
+        if (!IsModelEditable) return;
         Guard(() =>
         {
             var pts = SketchPolyline.Split(';', StringSplitOptions.RemoveEmptyEntries)
@@ -1359,7 +1362,8 @@ public partial class MainViewModel : ObservableObject
             if (pts.Count < 3 || pts.Any(p => p.Length != 2)) throw new FormatException(Loc.Get("Err.PolyFmt"));
             Regions.Add(new RegionModel
             {
-                Id = NextId(Regions.Select(r => r.Id)), Name = $"poly_{Regions.Count + 1}",
+                Id = NextId(Regions.Select(r => r.Id)),
+                Name = GeometryService.UniqueName($"poly_{Regions.Count + 1}", Regions.Select(r => r.Name)),
                 MaterialId = null, GeomType = "polygon",
                 PolygonJson = JsonSerializer.Serialize(pts)
             });
@@ -1368,7 +1372,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void DeleteRegion() { if (SelectedRegion != null) { Regions.Remove(SelectedRegion); ApplyEdits(); } }
+    private void DeleteRegion() { if (IsModelEditable && SelectedRegion != null) { Regions.Remove(SelectedRegion); ApplyEdits(); } }
 
     // ================================================== 边界 / 荷载 / 加密
 
@@ -1653,24 +1657,31 @@ public partial class MainViewModel : ObservableObject
             if (bs.IsSeepage && bs.Seepage is { } s)
             {
                 s.Group = SeepageGroups.Normalize(s.Group);
-                var hit = SeepageBcs.FirstOrDefault(x => x.Id == s.Id);
-                if (hit != null) hit.CopyFrom(s);
+                if (bs.IsNew)
+                {
+                    if (SeepageBcs.Any(x => x.Id == s.Id)) s.Id = NextId(SeepageBcs.Select(x => x.Id));
+                    SeepageBcs.Add(s.Clone());
+                }
                 else
                 {
-                    // 新建草稿的占位 Id 可能已被别处插入的行占用，合并前换一个空闲 Id
-                    if (bs.IsNew && SeepageBcs.Any(x => x.Id == s.Id)) s.Id = NextId(SeepageBcs.Select(x => x.Id));
-                    SeepageBcs.Add(s.Clone());
+                    var hit = SeepageBcs.FirstOrDefault(x => x.Id == s.Id);
+                    if (hit != null) hit.CopyFrom(s);
+                    else SeepageBcs.Add(s.Clone());
                 }
             }
             else if (!bs.IsSeepage && bs.Constraint is { } c)
             {
                 c.Group = BoundGroups.Normalize(c.Group);
-                var hit = Constraints.FirstOrDefault(x => x.Id == c.Id);
-                if (hit != null) hit.CopyFrom(c);
+                if (bs.IsNew)
+                {
+                    if (Constraints.Any(x => x.Id == c.Id)) c.Id = NextId(Constraints.Select(x => x.Id));
+                    Constraints.Add(c.Clone());
+                }
                 else
                 {
-                    if (bs.IsNew && Constraints.Any(x => x.Id == c.Id)) c.Id = NextId(Constraints.Select(x => x.Id));
-                    Constraints.Add(c.Clone());
+                    var hit = Constraints.FirstOrDefault(x => x.Id == c.Id);
+                    if (hit != null) hit.CopyFrom(c);
+                    else Constraints.Add(c.Clone());
                 }
             }
             bs.IsNew = false;
@@ -1679,12 +1690,21 @@ public partial class MainViewModel : ObservableObject
         {
             var l = ls.Load;
             l.Group = LoadGroups.Normalize(l.Group);
-            var hit = Loads.FirstOrDefault(x => x.Id == l.Id);
-            if (hit != null) hit.CopyFrom(l);
+            if (ls.IsNew)
+            {
+                if (Loads.Any(x => x.Id == l.Id)) l.Id = NextId(Loads.Select(x => x.Id));
+                l.Name = GeometryService.UniqueName(l.Name, Loads.Select(x => x.Name));
+                Loads.Add(l.Clone());
+            }
             else
             {
-                if (ls.IsNew && Loads.Any(x => x.Id == l.Id)) l.Id = NextId(Loads.Select(x => x.Id));
-                Loads.Add(l.Clone());
+                var hit = Loads.FirstOrDefault(x => x.Id == l.Id);
+                if (hit != null) hit.CopyFrom(l);
+                else
+                {
+                    l.Name = GeometryService.UniqueName(l.Name, Loads.Select(x => x.Name));
+                    Loads.Add(l.Clone());
+                }
             }
             ls.IsNew = false;
         }
@@ -1878,7 +1898,7 @@ public partial class MainViewModel : ObservableObject
             draft = new LoadModel
             {
                 Id = NextLoadId(),
-                Name = type == "gravity" ? "gravity" : $"{type}_{Loads.Count + 1}",
+                Name = GeometryService.UniqueName(type == "gravity" ? "gravity" : $"{type}_{Loads.Count + 1}", Loads.Select(x => x.Name)),
                 Type = type,
                 Target = BoundaryLoadService.DefaultLoadTarget(Project, kind),
                 CaseId = SelectedCase?.Id ?? Cases.FirstOrDefault()?.Id ?? 1,
@@ -2077,17 +2097,14 @@ public partial class MainViewModel : ObservableObject
         return (c.X - r, c.Y - r, c.X + r, c.Y + r);
     }
 
-    Action? _pickPrevGeom;
     Action? _pickHandler;
 
-    /// <summary>安装一次性拾取回调；重复点「选择目标」不会层层嵌套旧回调。</summary>
+    /// <summary>安装拾取回调；使用多播事件挂载，避免与其他工具窗交错关闭时互相覆盖。</summary>
     void InstallPickHandler(Action onPicked)
     {
         UninstallPickHandler();
-        _pickPrevGeom = Drawing.GeomPicked;
-        void Handler() { _pickPrevGeom?.Invoke(); onPicked(); }
-        _pickHandler = Handler;
-        Drawing.GeomPicked = Handler;
+        _pickHandler = onPicked;
+        Drawing.GeomPicked += onPicked;
     }
 
     /// <summary>结束当前「选择目标/赋给所选」拾取（边界/荷载/材料/属性窗关闭时调用）。</summary>
@@ -2162,7 +2179,7 @@ public partial class MainViewModel : ObservableObject
 
     void UninstallPickHandler()
     {
-        if (_pickHandler != null && Drawing.GeomPicked == _pickHandler) Drawing.GeomPicked = _pickPrevGeom;
+        if (_pickHandler != null) Drawing.GeomPicked -= _pickHandler;
         _pickHandler = null;
     }
 
@@ -2410,7 +2427,7 @@ public partial class MainViewModel : ObservableObject
         var l = new LoadModel
         {
             Id = NextId(Loads.Select(x => x.Id)),
-            Name = $"{type}_{Loads.Count + 1}",
+            Name = GeometryService.UniqueName($"{type}_{Loads.Count + 1}", Loads.Select(x => x.Name)),
             Type = type,
             Target = target,
             CaseId = SelectedCase?.Id ?? Cases.FirstOrDefault()?.Id ?? 1,
@@ -2527,7 +2544,11 @@ public partial class MainViewModel : ObservableObject
         {
             var roles = DxfLayers.ToDictionary(l => l.Name, l => l.Role);
             var (regs, wy) = _dxf.Apply(roles, EnsureSoilId(), NextId(Regions.Select(r => r.Id)));
-            foreach (var r in regs) Regions.Add(r);
+            foreach (var r in regs)
+            {
+                r.Name = GeometryService.UniqueName(r.Name, Regions.Select(x => x.Name));
+                Regions.Add(r);
+            }
             AppendLog(Loc.Get("Dxf.Info.Applied", regs.Count, wy?.ToString("G4") ?? Loc.Get("Common.None")));
             ApplyEdits();
             ApplyDxfLines(roles);
@@ -2640,22 +2661,24 @@ public partial class MainViewModel : ObservableObject
             }
             // 剖分：薄脚本 geo2d_mesh.py；弹性/摩尔-库仑/HS 静力 / HS staged / 简单 staged / 独立 SRM / 稳态渗流 / 特征模态：C# Tcl；其它求解：显式错误（禁止回落胖脚本）
 
+            void DispatchRunnerLine(string line)
+            {
+                void Apply()
+                {
+                    AppendLog(line);
+                    if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
+                }
+                var disp = Application.Current?.Dispatcher;
+                if (disp == null || disp.CheckAccess())
+                    Apply();
+                else if (!disp.HasShutdownStarted && !disp.HasShutdownFinished)
+                    disp.BeginInvoke((Action)Apply);
+            }
             if (!meshOnly && SolveAllCasesCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (all-cases csharp-tcl)");
-                void OnLineAll(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await SolveAllCasesCsharpSolve.RunAsync(Project, _db, OnLineAll, ct);
+                await SolveAllCasesCsharpSolve.RunAsync(Project, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && SolveAllCases)
             {
@@ -2666,154 +2689,55 @@ public partial class MainViewModel : ObservableObject
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (elastic-static csharp-tcl)");
-                void OnLine(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await ElasticStaticCsharpSolve.RunAsync(solveProject, _db, OnLine, ct);
+                await ElasticStaticCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && DpStaticCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (dp-static csharp-tcl)");
-                void OnLineDp(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await DpStaticCsharpSolve.RunAsync(solveProject, _db, OnLineDp, ct);
+                await DpStaticCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && MixedStaticCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (mixed-static csharp-tcl)");
-                void OnLineMixed(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await MixedStaticCsharpSolve.RunAsync(solveProject, _db, OnLineMixed, ct);
+                await MixedStaticCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && HsOpenseesCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (hs-static csharp-tcl)");
-                void OnLineHs(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await HsOpenseesCsharpSolve.RunAsync(solveProject, _db, OnLineHs, ct);
+                await HsOpenseesCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && HsStagedCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (hs-staged csharp-tcl)");
-                void OnLineHsStaged(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await HsStagedCsharpSolve.RunAsync(solveProject, _db, OnLineHsStaged, ct);
+                await HsStagedCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && StagedCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (staged csharp-tcl)");
-                void OnLineStaged(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await StagedCsharpSolve.RunAsync(solveProject, _db, OnLineStaged, ct);
+                await StagedCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && SrmCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (srm csharp-tcl)");
-                void OnLineSrm(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await SrmCsharpSolve.RunAsync(solveProject, _db, OnLineSrm, ct);
+                await SrmCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && SeepageCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (seepage-steady csharp-tcl)");
-                void OnLineSeepage(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await SeepageCsharpSolve.RunAsync(solveProject, _db, OnLineSeepage, ct);
+                await SeepageCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (!meshOnly && EigenCsharpSolve.ShouldUse(Project, SolveAllCases))
             {
                 ProgressText = Loc.Get("Status.Solving");
                 AppendLog("[run] (eigen-modal csharp-tcl)");
-                void OnLineEigen(string line)
-                {
-                    void Apply()
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }
-                    var disp = Application.Current?.Dispatcher;
-                    if (disp != null) disp.Invoke(Apply);
-                    else Apply();
-                }
-                await EigenCsharpSolve.RunAsync(solveProject, _db, OnLineEigen, ct);
+                await EigenCsharpSolve.RunAsync(solveProject, _db, DispatchRunnerLine, ct);
             }
             else if (meshOnly)
             {
@@ -2825,12 +2749,7 @@ public partial class MainViewModel : ObservableObject
                          ?? throw new FileNotFoundException(Loc.Get("Err.Python"));
                 AppendLog($"[run] {py} (mesh-only thin)");
                 ProgressText = Loc.Get("Status.Meshing");
-                var code = await _runner.RunAsync(py, script, "", Project.ProjectPath,
-                    line => Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        AppendLog(line);
-                        if (line.StartsWith('[')) ProgressText = line.Length > 80 ? line[..80] : line;
-                    }), ct);
+                var code = await _runner.RunAsync(py, script, "", Project.ProjectPath, DispatchRunnerLine, ct);
                 AppendLog($"[run] exit={code}");
                 if (code != 0) throw new InvalidOperationException(Loc.Get("Err.Script", code));
             }
@@ -3113,6 +3032,14 @@ public partial class MainViewModel : ObservableObject
         _projectLock?.Dispose();
         _projectLock = next;
         _projectLockDir = full;
+    }
+
+    /// <summary>释放当前工程会话锁（主窗口关闭时调用）。</summary>
+    public void ReleaseProjectLock()
+    {
+        _projectLock?.Dispose();
+        _projectLock = null;
+        _projectLockDir = null;
     }
 
     private void ApplyProject(ProjectData data)
@@ -3406,6 +3333,17 @@ private void RefreshScene(bool fit = true)
     /// <summary>语言切换后刷新代码生成的文案（树、属性、提示、单位、状态）。</summary>
     private void RefreshLocalizedUi()
     {
+        _seepageHeadTypeChoices = null;
+        _boundTargetKindChoices = null;
+        _constraintTypeChoices = null;
+        _eigenMassModelChoices = null;
+        _solutionTypeChoices = null;
+        OnPropertyChanged(nameof(SeepageHeadTypeChoices));
+        OnPropertyChanged(nameof(BoundTargetKindChoices));
+        OnPropertyChanged(nameof(ConstraintTypeChoices));
+        OnPropertyChanged(nameof(EigenMassModelChoices));
+        OnPropertyChanged(nameof(SolutionTypeChoices));
+        OnPropertyChanged(nameof(SolutionTypeChoice));
         UnitStatusText = UnitDisplay.Format(Project);
         BoundDispLengthUnit = UnitDisplay.LengthOf(Project);
         if (Project == null)
@@ -3492,7 +3430,7 @@ private void RefreshScene(bool fit = true)
     [RelayCommand]
     private void DissolveGroupFromTree(TreeNodeViewModel? node)
     {
-        if (Project == null || node?.Payload is not string gname) return;
+        if (Project == null || !IsModelEditable || node?.Payload is not string gname) return;
         var n = MeshControlService.DissolveGroup(Project, gname);
         CommitProject();
         AppendLog("[tree] " + Loc.Get("Tree.DissolvedGroup", gname, n));
@@ -3502,7 +3440,7 @@ private void RefreshScene(bool fit = true)
     [RelayCommand]
     private void RenameGroupFromTree(TreeNodeViewModel? node)
     {
-        if (Project == null || node?.Payload is not string oldName) return;
+        if (Project == null || !IsModelEditable || node?.Payload is not string oldName) return;
         if (node.Category is not ("geomgroup" or "meshgroup")) return;
         var title = Loc.Get(node.Category == "geomgroup" ? "Tree.RenameGeomGroup" : "Tree.RenameMeshGroup");
         var proposed = PromptRename(title, oldName);
@@ -3614,7 +3552,7 @@ private void RefreshScene(bool fit = true)
     [RelayCommand]
     private void DeleteFromTree(TreeNodeViewModel? node)
     {
-        if (Project == null || node == null || !CanDeleteFromTree(node)) return;
+        if (Project == null || !IsModelEditable || node == null || !CanDeleteFromTree(node)) return;
         switch (node.Payload)
         {
             case ConstraintModel c:
@@ -3667,6 +3605,10 @@ private void RefreshScene(bool fit = true)
                 var keepTab = SideTreeTabIndex;
                 var remainId = FaceProps.FirstOrDefault(x => x.Id != live.Id)?.Id;
                 FaceProps.Remove(live);
+                foreach (var r in Regions)
+                    if (r.FacePropId == live.Id) r.FacePropId = null;
+                foreach (var r in Project.Regions)
+                    if (r.FacePropId == live.Id) r.FacePropId = null;
                 ApplyEdits();
                 RefreshPropItems();
                 EnsureSideTreeTab(keepTab);
@@ -4581,7 +4523,7 @@ private void RefreshScene(bool fit = true)
     /// <summary>属性面板提交。内部存储仍为 SI：E/c/q 的界面值是 kPa。</summary>
     public void ApplyProperty(string key, string text)
     {
-        if (Project == null) return;
+        if (Project == null || !IsModelEditable) return;
         var node = _propertyTarget;
         var fromTree = ReferenceEquals(_propertyTarget, SelectedNode?.Payload);
         try

@@ -18,12 +18,13 @@ public static class MaterialListService
         "id", "name", "type", "E", "nu", "rho", "c", "phi", "psi", "k0", "k", "element_family", "notes", "props_json"
     };
 
-    /// <summary>按当前顺序把材料 Id 重排为 1..n，并改写面/属性/模板引用。</summary>
+    /// <summary>按当前顺序把材料 Id 重排为 1..n，并改写面/属性/模板/施工阶段换材料引用。</summary>
     public static int Renumber(
         IList<MaterialModel> materials,
         IEnumerable<RegionModel>? regions = null,
         IEnumerable<FaceProp>? faceProps = null,
-        IEnumerable<StructTemplate>? templates = null)
+        IEnumerable<StructTemplate>? templates = null,
+        IEnumerable<StageModel>? stages = null)
     {
         if (materials.Count == 0) return 0;
         var map = new Dictionary<long, long>();
@@ -43,6 +44,17 @@ public static class MaterialListService
             foreach (var f in faceProps) { var id = f.MaterialId; Remap(ref id); f.MaterialId = id; }
         if (templates != null)
             foreach (var t in templates) { var id = t.MaterialId; Remap(ref id); t.MaterialId = id; }
+        if (stages != null)
+        {
+            foreach (var s in stages)
+            {
+                foreach (var it in s.Items)
+                {
+                    if (it.Kind is "change_mat" or "mat" && it.Value is double mv && map.TryGetValue((long)mv, out var neu))
+                        it.Value = neu;
+                }
+            }
+        }
         return materials.Count;
     }
 
@@ -111,7 +123,8 @@ public static class MaterialListService
     {
         Id = m.Id, Name = m.Name, Type = m.Type, E = m.E, Nu = m.Nu, Rho = m.Rho,
         C = m.C, Phi = m.Phi, Psi = m.Psi, K0 = m.K0, Permeability = m.Permeability,
-        ElementFamily = m.ElementFamily, Notes = m.Notes, PropsJson = m.PropsJson
+        ElementFamily = m.ElementFamily, Notes = m.Notes, PropsJson = m.PropsJson,
+        ColorHex = m.ColorHex
     };
 
     private static void CopyFields(MaterialModel src, MaterialModel dst)
@@ -120,6 +133,7 @@ public static class MaterialListService
         dst.C = src.C; dst.Phi = src.Phi; dst.Psi = src.Psi; dst.K0 = src.K0;
         dst.Permeability = src.Permeability; dst.ElementFamily = src.ElementFamily;
         dst.Notes = src.Notes; dst.PropsJson = src.PropsJson;
+        if (!string.IsNullOrWhiteSpace(src.ColorHex)) dst.ColorHex = src.ColorHex;
     }
 
     private static List<MaterialModel> ParseRows(List<string[]> rows)

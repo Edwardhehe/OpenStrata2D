@@ -104,9 +104,20 @@ public static class Geom
 
     public static double Wrap(double a)
     {
-        while (a > Math.PI) a -= 2 * Math.PI;
-        while (a <= -Math.PI) a += 2 * Math.PI;
-        return a;
+        if (!double.IsFinite(a)) return 0;
+        var r = Math.IEEERemainder(a, 2 * Math.PI);
+        if (r <= -Math.PI) r += 2 * Math.PI;
+        else if (r > Math.PI) r -= 2 * Math.PI;
+        return r;
+    }
+
+    private static double WrapPositive(double a, double minPos = 0.0)
+    {
+        if (!double.IsFinite(a)) return 2 * Math.PI;
+        const double twoPi = 2 * Math.PI;
+        var r = a % twoPi;
+        if (r <= minPos) r += twoPi;
+        return r;
     }
 
     // ------------------------------------------------------------------ 交点
@@ -197,7 +208,7 @@ public static class Geom
         var r = p1.Dist(c);
         double a1 = Math.Atan2(p1.Y - c.Y, p1.X - c.X), a2 = Math.Atan2(p2.Y - c.Y, p2.X - c.X), a3 = Math.Atan2(p3.Y - c.Y, p3.X - c.X);
         bool ccw = (p2 - p1).Cross(p3 - p2) > 0;
-        double Ccw(double from, double to) { var d = to - from; while (d <= 0) d += 2 * Math.PI; while (d > 2 * Math.PI) d -= 2 * Math.PI; return d; }
+        double Ccw(double from, double to) => WrapPositive(to - from);
         var sweep = ccw ? Ccw(a1, a3) : -Ccw(a3, a1);
         _ = a2;
         var pieces = ArcPieces(c, r, a1, sweep);
@@ -212,7 +223,7 @@ public static class Geom
         var r = start.Dist(center);
         if (r < Eps || end.Dist(center) < Eps) return null;
         double a1 = Math.Atan2(start.Y - center.Y, start.X - center.X), a3 = Math.Atan2(end.Y - center.Y, end.X - center.X);
-        var d = a3 - a1; while (d <= 1e-12) d += 2 * Math.PI; while (d > 2 * Math.PI) d -= 2 * Math.PI;
+        var d = WrapPositive(a3 - a1, 1e-12);
         var pieces = ArcPieces(center, r, a1, ccw ? d : -(2 * Math.PI - d));
         pieces[0] = pieces[0] with { A = start };
         return pieces;
@@ -305,7 +316,7 @@ public static class Geom
             var a0 = atEnd ? c.T0 : c.T0 - sgn * best;
             return ArcPieces(cen, r, a0, sw + sgn * best);
         }
-        static double Pos(double a) { while (a <= 0) a += 2 * Math.PI; while (a > 2 * Math.PI) a -= 2 * Math.PI; return a; }
+        static double Pos(double a) => WrapPositive(a);
     }
 
     // ------------------------------------------------------------------ 坐标输入

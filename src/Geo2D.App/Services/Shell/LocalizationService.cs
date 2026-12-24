@@ -73,7 +73,7 @@ public static class Loc
     }
 
     /// <summary>按 key 取格式串并用当前 UI 文化格式化。</summary>
-    public static string Get(string key, params object[] args)
+    public static string Get(string key, params object?[] args)
     {
         var fmt = Get(key);
         return args.Length == 0 ? fmt : string.Format(CultureInfo.CurrentUICulture, fmt, args);

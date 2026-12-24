@@ -20,7 +20,7 @@ public static class TheoryService
         double? x0 = null, x1 = null;
         foreach (var r in p.Regions)
         {
-            if (r.WaterTableY != null) return null;
+            if (r.WaterTableY != null || WaterService.ParseLine(r.WaterLineJson) != null) return null;
             var loops = p.Loops.Where(l => l.RegionId == r.Id).ToList();
             List<(double X, double Y)> v;
             if (loops.Count > 0)
@@ -37,6 +37,7 @@ public static class TheoryService
             x0 = a; x1 = b;
             var m = p.Materials.FirstOrDefault(x => x.Id == r.MaterialId);
             if (m == null || m.Type != "ElasticIsotropic" || m.E is not double e || m.Nu is not double nu || m.Rho is not double rho) return null;
+            if (!double.IsFinite(e) || e <= 0 || !double.IsFinite(nu) || nu <= -1.0 || nu >= 0.5) return null;
             var g = gravity.Where(l => l.Regions == null || l.Regions.Contains(r.Id)).Sum(l => l.G);
             layers.Add((yb, yt, rho * g, e * (1 - nu) / ((1 + nu) * (1 - 2 * nu))));
         }

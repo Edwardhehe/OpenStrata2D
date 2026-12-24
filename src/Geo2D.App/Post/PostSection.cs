@@ -61,6 +61,7 @@ public static class PostSection
     {
         var res = new List<SectionPoint>();
         if (line.Count < 2) return res;
+        n = Math.Max(2, n);
         var seg = new List<double> { 0 };
         for (int i = 1; i < line.Count; i++) seg.Add(seg[^1] + Math.Sqrt(Math.Pow(line[i].X - line[i - 1].X, 2) + Math.Pow(line[i].Y - line[i - 1].Y, 2)));
         var total = seg[^1]; if (total <= 0) return res;
@@ -84,8 +85,15 @@ public static class PostSection
         return sb.ToString();
     }
 
-    /// <summary>导出列名：物理量_单位，如 Syy_kPa / Uy_mm。</summary>
-    public static string Column(PostQuantity q) => q + (PostService.IsNodal(q) ? "_mm" : "_kPa");
+    /// <summary>导出列名：物理量_单位，如 Syy_kPa / Uy_mm / TotalHead_m / DarcyVelocity_m_s。</summary>
+    public static string Column(PostQuantity q) => q switch
+    {
+        PostQuantity.Ux or PostQuantity.Uy or PostQuantity.UMag => q + "_mm",
+        PostQuantity.TotalHead or PostQuantity.PressureHead => q + "_m",
+        PostQuantity.HydraulicGradient => q.ToString(),
+        PostQuantity.DarcyVelocity => q + "_m_s",
+        _ => q + "_kPa"
+    };
 
     public static string Write(string projectDir, PostQuantity q, IEnumerable<SectionPoint> pts)
     {

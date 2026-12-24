@@ -119,15 +119,17 @@ public static class StageService
         it.TargetId is long id ? p.Regions.Where(r => r.Id == id).Select(r => r.Id)
             : p.Regions.Where(r => !string.IsNullOrEmpty(it.TargetName) && (r.MeshGroup ?? "") == it.TargetName).Select(r => r.Id);
 
-    /// <summary>边界条目：TargetId = 单条；否则 TargetName = 边界组名。</summary>
+    /// <summary>边界条目：TargetId = 单条；否则 TargetName = 边界组名（按 BoundGroups.Normalize 对齐默认组）。</summary>
     public static IEnumerable<long> ConstraintTargets(ProjectData p, StageItemModel it) =>
         it.TargetId is long id ? p.Constraints.Where(c => c.Id == id).Select(c => c.Id)
-            : p.Constraints.Where(c => !string.IsNullOrEmpty(it.TargetName) && (c.Group ?? "") == it.TargetName).Select(c => c.Id);
+            : p.Constraints.Where(c => !string.IsNullOrEmpty(it.TargetName)
+                && BoundGroups.Normalize(c.Group) == BoundGroups.Normalize(it.TargetName)).Select(c => c.Id);
 
-    /// <summary>荷载条目：TargetId = 单条；否则 TargetName = 荷载组名（不含自重）。</summary>
+    /// <summary>荷载条目：TargetId = 单条；否则 TargetName = 荷载组名（不含自重，按 LoadGroups.Normalize 对齐默认组）。</summary>
     public static IEnumerable<long> LoadTargets(ProjectData p, StageItemModel it) =>
         it.TargetId is long id ? p.Loads.Where(l => l.Id == id && l.Type != "gravity").Select(l => l.Id)
-            : p.Loads.Where(l => l.Type != "gravity" && !string.IsNullOrEmpty(it.TargetName) && (l.Group ?? "") == it.TargetName).Select(l => l.Id);
+            : p.Loads.Where(l => l.Type != "gravity" && !string.IsNullOrEmpty(it.TargetName)
+                && global::Geo2D.App.Services.LoadGroups.Normalize(l.Group) == global::Geo2D.App.Services.LoadGroups.Normalize(it.TargetName)).Select(l => l.Id);
 
     /// <summary>边界组名列表（已命名的 Group）。</summary>
     public static List<string> ConstraintGroups(ProjectData p) =>
@@ -250,7 +252,7 @@ public static class StageService
         "struct" => p.StructMembers.Select(m => new StageTarget(kind, m.Id, m.Name, $"S{m.Id} {m.Name}")).ToList(),
         "constraint" => ConstraintGroups(p).Select(g => new StageTarget(kind, null, g, Loc.Get("Stage.Target.BoundGroup", g, p.Constraints.Count(c => c.Group == g))))
             .Concat(p.Constraints.Where(c => string.IsNullOrWhiteSpace(c.Group)).Select(c => new StageTarget(kind, c.Id, c.Name, $"B{c.Id} {c.Name} {c.Type}@{c.Target}"))).ToList(),
-        "load" => LoadGroups(p).Select(g => new StageTarget(kind, null, g, Loc.Get("Stage.Target.LoadGroup", g, p.Loads.Count(l => l.Group == g))))
+        "load" => LoadGroups(p).Select(g => new StageTarget(kind, null, g, Loc.Get("Stage.Target.LoadGroup", g, p.Loads.Count(l => l.Type != "gravity" && l.Group == g))))
             .Concat(p.Loads.Where(l => l.Type != "gravity" && string.IsNullOrWhiteSpace(l.Group)).Select(l => new StageTarget(kind, l.Id, l.Name, $"L{l.Id} {l.Name} {l.Type}@{l.Target}"))).ToList(),
         "case" => p.Cases.Select(c => new StageTarget(kind, c.Id, c.Name, $"C{c.Id} {c.Name}")).ToList(),
         "water" => Targets(p, "region").Select(t => t with { Kind = "water" })
@@ -287,7 +289,7 @@ public static class StageService
         }
         foreach (var g in global::Geo2D.App.Services.LoadGroups.Names(p))
         {
-            var n = p.Loads.Count(l => global::Geo2D.App.Services.LoadGroups.Normalize(l.Group) == g);
+            var n = p.Loads.Count(l => l.Type != "gravity" && global::Geo2D.App.Services.LoadGroups.Normalize(l.Group) == g);
             list.Add(new StageTarget("load", null, g,
                 Loc.Get("Stage.Target.LoadGroup", global::Geo2D.App.Services.LoadGroups.DisplayName(g), n)));
         }

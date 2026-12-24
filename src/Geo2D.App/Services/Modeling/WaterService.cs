@@ -52,7 +52,8 @@ public static class WaterService
         return ToJson(ParseLine(s) ?? throw new FormatException(Loc.Get("Water.ErrFormat", s)));
     }
 
-    public static string Format(IEnumerable<(double X, double Y)> pts) => string.Join("; ", pts.Select(p => $"{p.X:G6},{p.Y:G6}"));
+    public static string Format(IEnumerable<(double X, double Y)> pts) =>
+        string.Join("; ", pts.Select(p => string.Create(Inv, $"{p.X:G6},{p.Y:G6}")));
     public static string Format(string? json) => ParseLine(json) is { } l ? Format(l) : "";
 
     public static double LineAt(IReadOnlyList<(double X, double Y)> l, double x)

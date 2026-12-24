@@ -74,7 +74,7 @@ public partial class MainViewModel
     [RelayCommand]
     public void CheckQuality()
     {
-        if (_mesh == null) { AppendLog(Loc.Get("Mesh.Quality.None")); return; }
+        if (_mesh == null || _mesh.Elements.Count == 0) { AppendLog(Loc.Get("Mesh.Quality.None")); return; }
         var els = new List<IReadOnlyList<V2>>();
         foreach (var el in _mesh.Elements)
         {
@@ -82,6 +82,7 @@ public partial class MainViewModel
             els.Add(ids.Select(i => _mesh.Nodes.TryGetValue(i, out var n) ? new V2(n.X, n.Y) : new V2(0, 0)).ToList());
         }
         _quality = MeshQuality.EvaluateAll(els);
+        if (_quality.Count == 0) { AppendLog(Loc.Get("Mesh.Quality.None")); return; }
         var bad = _quality.Where(q => q.Bad).ToList();
         _badElements = bad.Select(q => q.Index).ToHashSet();
         int nq = _quality.Count(q => q.Nodes == 4), nt = _quality.Count - nq;
@@ -95,7 +96,8 @@ public partial class MainViewModel
             var el = _mesh.Elements[q.Index];
             var ids = el.D is int d ? new[] { el.A, el.B, el.C, d } : new[] { el.A, el.B, el.C };
             var c = ids.Where(_mesh.Nodes.ContainsKey).Select(i => _mesh.Nodes[i]).ToList();
-            AppendLog(Loc.Get("Mesh.Quality.Warn", q.Index + 1, q.Problem, c.Average(v => v.X), c.Average(v => v.Y)));
+            double cx = c.Count > 0 ? c.Average(v => v.X) : 0, cy = c.Count > 0 ? c.Average(v => v.Y) : 0;
+            AppendLog(Loc.Get("Mesh.Quality.Warn", q.Index + 1, q.Problem, cx, cy));
         }
         if (bad.Count > 20) AppendLog(Loc.Get("Mesh.Quality.More", bad.Count - 20));
         if (Project != null) { RefreshScene(fit: false); RebuildTree(Project, _mesh); }

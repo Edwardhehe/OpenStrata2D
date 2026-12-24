@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows.Media;
@@ -125,7 +125,8 @@ public sealed class SceneBuilder
 
     private static void Arrow(SceneLineGroup g, double tipX, double tipY, double dx, double dy, double len)
     {
-        var n = Math.Sqrt(dx * dx + dy * dy); if (n < 1e-15 || len <= 0) return;
+        var n = Math.Sqrt(dx * dx + dy * dy);
+        if (!double.IsFinite(n) || n < 1e-15 || !double.IsFinite(len) || len <= 0) return;
         dx /= n; dy /= n;
         double sx = tipX - dx * len, sy = tipY - dy * len, h = Math.Min(len * 0.35, len), w = h * 0.45;
         void L(double a, double b, double c, double d) { g.Points.Add(new Point3D(a, b, 0.05)); g.Points.Add(new Point3D(c, d, 0.05)); }
@@ -431,10 +432,10 @@ public sealed class SceneBuilder
             }
         }
 
-        double qmax = p.Loads.Where(l => l.Type == "edge_pressure").Select(l => Math.Max(Math.Abs(l.Q1 ?? 0), Math.Abs(l.Q2 ?? l.Q1 ?? 0)))
+        double qmax = Math.Max(1e-12, p.Loads.Where(l => l.Type == "edge_pressure").Select(l => Math.Max(Math.Abs(l.Q1 ?? 0), Math.Abs(l.Q2 ?? l.Q1 ?? 0)))
             .Concat(p.Loads.Where(l => l.Type == "hydrostatic").Select(l => (l.GammaW ?? 9810) * Math.Max(0, (l.WaterY ?? 0) - (p.Points.Count > 0 ? p.Points.Min(q => q.Y) : 0))))
-            .DefaultIfEmpty(1).Max();
-        double fmax = p.Loads.Where(l => l.Type == "point_force").Select(l => Math.Sqrt((l.Fx ?? 0) * (l.Fx ?? 0) + (l.Fy ?? 0) * (l.Fy ?? 0))).DefaultIfEmpty(1).Max();
+            .DefaultIfEmpty(1).Max());
+        double fmax = Math.Max(1e-12, p.Loads.Where(l => l.Type == "point_force").Select(l => Math.Sqrt((l.Fx ?? 0) * (l.Fx ?? 0) + (l.Fy ?? 0) * (l.Fy ?? 0))).DefaultIfEmpty(1).Max());
         foreach (var l in p.Loads)
         {
             if (vis != null && !vis.IsLoadVisible(l.Id)) continue;
@@ -547,6 +548,7 @@ public sealed class SceneBuilder
                         var outer = p.Loops.FirstOrDefault(x => x.RegionId == r.Id && x.Role == "outer");
                         if (outer == null) continue;
                         var v = GeometryService.TessellateLoop(p, outer, 8);
+                        if (v.Count == 0) continue;
                         double cx = v.Average(q => q.X), cy = v.Average(q => q.Y);
                         if (l.Type == "gravity") Arrow(gLoad, cx, cy - sz, l.Gx ?? 0, l.Gy ?? -9.81, sz * 2);
                         else Arrow(gLoad, cx + sz * 2, cy, l.Kh ?? 0, -(l.Kv ?? 0), sz * 2);
@@ -796,8 +798,14 @@ public sealed class SceneBuilder
                     lines.Add((cc, gBond, id));
             if (m.ChainJson != null)
             {
-                var ch = System.Text.Json.JsonSerializer.Deserialize<double[][]>(m.ChainJson) ?? Array.Empty<double[]>();
-                for (int i = 0; i + 1 < ch.Length; i++) lines.Add((new Geometry.Curve(new(ch[i][0], ch[i][1]), new(ch[i + 1][0], ch[i + 1][1])), MemberStroke(t, 4.5), null));
+                double[][] ch;
+                try { ch = System.Text.Json.JsonSerializer.Deserialize<double[][]>(m.ChainJson) ?? Array.Empty<double[]>(); }
+                catch { ch = Array.Empty<double[]>(); }
+                for (int i = 0; i + 1 < ch.Length; i++)
+                {
+                    if (ch[i] is { Length: >= 2 } a && ch[i + 1] is { Length: >= 2 } b)
+                        lines.Add((new Geometry.Curve(new(a[0], a[1]), new(b[0], b[1])), MemberStroke(t, 4.5), null));
+                }
             }
             foreach (var (c, g, eid) in lines)
             {

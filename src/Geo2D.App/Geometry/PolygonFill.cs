@@ -104,8 +104,8 @@ public static class PolygonFill
             }
             if (!clipped) break;
         }
-        if (verts.Count == 3)
-            Emit(tris, verts[0], verts[1], verts[2], z);
+        if (verts.Count != 3) return new();
+        Emit(tris, verts[0], verts[1], verts[2], z);
         return tris;
     }
 

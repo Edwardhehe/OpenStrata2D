@@ -47,7 +47,7 @@ public sealed partial class MeshToolViewModel : ToolViewModel
     [ObservableProperty] private string _meshGroup1DText = "";
     /// <summary>True when opened from ribbon 1D/2D button — hide mode picker &amp; advanced list.</summary>
     [ObservableProperty] private bool _modeLocked;
-    Action? _prevGeomPicked;
+    Action? _targetWatchHandler;
     bool _targetWatchAttached;
 
     public bool Is2D => Mode == "2d";
@@ -199,12 +199,8 @@ public sealed partial class MeshToolViewModel : ToolViewModel
     public void AttachTargetWatch()
     {
         if (_targetWatchAttached) return;
-        _prevGeomPicked = Drawing.GeomPicked;
-        Drawing.GeomPicked = () =>
-        {
-            _prevGeomPicked?.Invoke();
-            NotifyTargetChanged();
-        };
+        _targetWatchHandler = NotifyTargetChanged;
+        Drawing.GeomPicked += _targetWatchHandler;
         _targetWatchAttached = true;
         NotifyTargetChanged();
     }
@@ -212,8 +208,9 @@ public sealed partial class MeshToolViewModel : ToolViewModel
     public void DetachTargetWatch()
     {
         if (!_targetWatchAttached) return;
-        Drawing.GeomPicked = _prevGeomPicked;
-        _prevGeomPicked = null;
+        if (_targetWatchHandler != null)
+            Drawing.GeomPicked -= _targetWatchHandler;
+        _targetWatchHandler = null;
         _targetWatchAttached = false;
     }
 
@@ -278,6 +275,7 @@ public sealed partial class MeshToolViewModel : ToolViewModel
             Hint = Loc.Get("Dlg.NeedProject");
             return;
         }
+        if (Main.IsBusy || !Main.IsModelEditable) return;
         var sel = Drawing.SelectedRegions.ToList();
         // GTS：有选中 → MeshRegionFilter=选中面（土材料门控只查这些）；脚本写出时再 ∪ 已剖分面。无选中 → 全部一次。
         if (sel.Count > 0)
@@ -468,7 +466,7 @@ public sealed partial class AnalysisToolViewModel : ToolViewModel
     [RelayCommand]
     private async Task SolveCheckedAsync()
     {
-        if (Main.Project == null) return;
+        if (Main.Project == null || Main.IsBusy) return;
         var ids = Cases.Where(c => c.IsChecked).Select(c => c.Id).ToList();
         if (ids.Count == 0)
         {
@@ -570,13 +568,14 @@ public partial class MainViewModel
     public void OpenStageSetWindow()
     {
         if (!RequireProject()) return;
+        var proj = Project!;
         // VM 集合为准：写回 Project 再补默认组，避免旧 Project.StageSets 把已清空的 UI 填回
-        SyncStages(Project!); // persist InitMethod/AnalysisMode/stages together (avoid dropping init)
-        StageSetService.EnsureDefaultSet(Project);
-        if (StageSets.Count == 0 && Project.StageSets.Count > 0)
+        SyncStages(proj); // persist InitMethod/AnalysisMode/stages together (avoid dropping init)
+        StageSetService.EnsureDefaultSet(proj);
+        if (StageSets.Count == 0 && proj.StageSets.Count > 0)
         {
-            foreach (var g in Project.StageSets.OrderBy(x => x.Seq)) StageSets.Add(g);
-            SelectedStageSetId = Project.SelectedStageSetId;
+            foreach (var g in proj.StageSets.OrderBy(x => x.Seq)) StageSets.Add(g);
+            SelectedStageSetId = proj.SelectedStageSetId;
         }
         StageSetTool.Refresh();
         ShowWindow?.Invoke("stage-set");

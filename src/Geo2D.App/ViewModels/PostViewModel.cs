@@ -101,7 +101,8 @@ public partial class PostViewModel : ObservableObject
     public void ExportViewport()
     {
         if (Data == null) return;
-        var f = Path.Combine(ProjectDir, "export", $"viewport_{Quantity?.Q}_{Target.Replace(':', '_')}.png");
+        var safeTarget = string.Concat((Target ?? "").Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
+        var f = Path.Combine(ProjectDir, "export", $"viewport_{Quantity?.Q}_{safeTarget}.png");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
         CaptureViewport?.Invoke(f);
         ExportInfo = Loc.Get("Post.ViewportTo", f); _log("[post] " + ExportInfo);
@@ -186,8 +187,8 @@ public partial class PostViewModel : ObservableObject
     }
 
     public PostTarget? Current => Data != null && !string.IsNullOrEmpty(Target) && Data.Targets.TryGetValue(Target, out var t) ? t : null;
-    /// <summary>当前为单独稳态渗流结果：物理量树仅渗流场，不显示位移/应力。</summary>
-    public bool IsSeepage => Data?.IsSeepage == true || Current?.IsSeepage == true;
+    /// <summary>当前目标为稳态渗流结果：物理量树仅渗流场，不显示位移/应力。</summary>
+    public bool IsSeepage => Current != null ? Current.IsSeepage : Data?.IsSeepage == true;
     public bool IsMechanical => !IsSeepage;
 
 
@@ -214,14 +215,14 @@ public partial class PostViewModel : ObservableObject
         Targets.Clear(); foreach (var k in Data.Targets.Keys) Targets.Add(k);
         StageList.Clear(); foreach (var s in Data.Stages) StageList.Add(s);
         HistorySeries.Clear(); foreach (var s in PostHistory.Series(Data)) HistorySeries.Add(s);
-        Quantities.Clear(); foreach (var q in PostService.Available(Data)) Quantities.Add(new PostQuantityItem(q, PostService.Label(q, Data.HasWater)));
         Target = Targets.Contains(keep) ? keep : Data.Main;
         Data.SetTarget(Target);
         SelectedStage = Data.StageOf(Target);
+        Quantities.Clear(); foreach (var q in PostService.Available(Data, Current)) Quantities.Add(new PostQuantityItem(q, PostService.Label(q, Data.HasWater)));
         Quantity = Quantities.FirstOrDefault(x => x.Q == kq)
-            ?? Quantities.FirstOrDefault(x => x.Q == (Data.IsSeepage ? PostQuantity.TotalHead : PostQuantity.Uy))
+            ?? Quantities.FirstOrDefault(x => x.Q == (IsSeepage ? PostQuantity.TotalHead : PostQuantity.Uy))
             ?? Quantities.FirstOrDefault();
-        if (Data.IsSeepage) { Deformed = false; Diagram = DiagramKind.None; ShowPlastic = false; ShowStreamlines = true; }
+        if (IsSeepage) { Deformed = false; Diagram = DiagramKind.None; ShowPlastic = false; ShowStreamlines = true; }
         OnPropertyChanged(nameof(IsSeepage));
         OnPropertyChanged(nameof(IsMechanical));
         HistorySel = HistorySeries.FirstOrDefault(s => s.Key == kh) ?? DefaultSeries();
@@ -383,7 +384,7 @@ public partial class PostViewModel : ObservableObject
         {
             var keep = Quantity?.Q;
             Quantities.Clear();
-            foreach (var q in PostService.Available(Data)) Quantities.Add(new PostQuantityItem(q, PostService.Label(q, Data.HasWater)));
+            foreach (var q in PostService.Available(Data, Current)) Quantities.Add(new PostQuantityItem(q, PostService.Label(q, Data.HasWater)));
             Quantity = Quantities.FirstOrDefault(x => x.Q == keep)
                 ?? Quantities.FirstOrDefault(x => x.Q == (IsSeepage ? PostQuantity.TotalHead : PostQuantity.Uy))
                 ?? Quantities.FirstOrDefault();
@@ -424,7 +425,7 @@ public partial class PostViewModel : ObservableObject
         {
             var q = Quantity?.Q;
             Quantities.Clear();
-            foreach (var x in PostService.Available(Data)) Quantities.Add(new PostQuantityItem(x, PostService.Label(x, Data.HasWater)));
+            foreach (var x in PostService.Available(Data, Current)) Quantities.Add(new PostQuantityItem(x, PostService.Label(x, Data.HasWater)));
             Quantity = Quantities.FirstOrDefault(i => i.Q == q) ?? Quantities.FirstOrDefault();
         }
         UpdateSection();

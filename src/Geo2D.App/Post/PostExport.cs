@@ -123,6 +123,7 @@ public static class PostExport
     public static int CopyVtu(string projectDir, string exportDir)
     {
         var src = Path.Combine(projectDir, "results"); var dst = Path.Combine(exportDir, "vtu");
+        if (!Directory.Exists(src)) return 0;
         Directory.CreateDirectory(dst);
         int n = 0;
         foreach (var f in Directory.EnumerateFiles(src).Where(f => f.EndsWith(".vtu", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".pvd", StringComparison.OrdinalIgnoreCase)))
