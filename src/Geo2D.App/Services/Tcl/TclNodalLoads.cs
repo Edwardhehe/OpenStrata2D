@@ -111,26 +111,54 @@ public static class TclNodalLoads
                 if (!regionMaterialId.TryGetValue(rid, out var mid)) continue;
                 var rho = materialRho(mid);
                 var pts = conn.Select(c => points[c]).ToList();
-                var area = PolyArea(pts) * thickness;
-                double fx, fy;
+                double bx, by;
                 if (string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase))
                 {
-                    fx = rho * area * (ld.Gx ?? 0.0);
-                    fy = rho * area * (ld.Gy ?? -g);
+                    bx = rho * (ld.Gx ?? 0.0);
+                    by = rho * (ld.Gy ?? -g);
                 }
                 else
                 {
-                    var W = rho * g * area;
-                    fx = (ld.Kh ?? 0) * W;
-                    fy = -(ld.Kv ?? 0) * W;
+                    var w = rho * g;
+                    bx = (ld.Kh ?? 0) * w;
+                    by = -(ld.Kv ?? 0) * w;
                 }
-                var invN = 1.0 / conn.Count;
-                foreach (var c in conn)
+                if (conn.Count == 4)
                 {
-                    loadsFx.TryGetValue(c, out var curFx);
-                    loadsFy.TryGetValue(c, out var curFy);
-                    loadsFx[c] = curFx + fx * invN;
-                    loadsFy[c] = curFy + fy * invN;
+                    var p0 = pts[0]; var p1 = pts[1]; var p2 = pts[2]; var p3 = pts[3];
+                    var signedArea = 0.5 * (
+                        (p0.X * p1.Y - p1.X * p0.Y) + (p1.X * p2.Y - p2.X * p1.Y)
+                        + (p2.X * p3.Y - p3.X * p2.Y) + (p3.X * p0.Y - p0.X * p3.Y));
+                    var sgn = signedArea >= 0 ? 1.0 : -1.0;
+                    var absArea = Math.Abs(signedArea);
+                    // 一致双线性四边形节点权：与 TclStageBody.AddBodyDelta 完全一致
+                    static double Cross((double X, double Y) o, (double X, double Y) a, (double X, double Y) b)
+                        => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
+                    var w0 = (2.0 * absArea + sgn * Cross(p0, p1, p3)) / 12.0 * thickness;
+                    var w1 = (2.0 * absArea + sgn * Cross(p1, p2, p0)) / 12.0 * thickness;
+                    var w2 = (2.0 * absArea + sgn * Cross(p2, p3, p1)) / 12.0 * thickness;
+                    var w3 = (2.0 * absArea + sgn * Cross(p3, p0, p2)) / 12.0 * thickness;
+                    var ws = new[] { w0, w1, w2, w3 };
+                    for (var i = 0; i < 4; i++)
+                    {
+                        var c = conn[i];
+                        loadsFx.TryGetValue(c, out var curFx);
+                        loadsFy.TryGetValue(c, out var curFy);
+                        loadsFx[c] = curFx + bx * ws[i];
+                        loadsFy[c] = curFy + by * ws[i];
+                    }
+                }
+                else
+                {
+                    var vol = PolyArea(pts) * thickness;
+                    var invN = 1.0 / conn.Count;
+                    foreach (var c in conn)
+                    {
+                        loadsFx.TryGetValue(c, out var curFx);
+                        loadsFy.TryGetValue(c, out var curFy);
+                        loadsFx[c] = curFx + bx * vol * invN;
+                        loadsFy[c] = curFy + by * vol * invN;
+                    }
                 }
             }
         }
@@ -589,8 +617,9 @@ public static class TclNodalLoads
     {
         var list = new List<(string, long?)>();
         if (string.IsNullOrWhiteSpace(target)) return list;
-        foreach (var part in target.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var part in Regex.Split(target.Trim(), @"[,+;\s]+"))
         {
+            if (part.Length == 0) continue;
             var m = TargetTok.Match(part);
             if (!m.Success) continue;
             var kind = m.Groups[1].Value;

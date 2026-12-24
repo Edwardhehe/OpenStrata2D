@@ -130,10 +130,11 @@ public sealed class TclDpStaticWriter
     /// 空网格 / 硬化土不支持；简单结构经 TclStructElems 嵌入。
     /// 材料库含 Drucker-Prager 时拒绝，不写出、不改类型。
     /// </summary>
-    public static Input BuildFromProject(ProjectData project, MeshTablesData mesh, double g = 9.81)
+    public static Input BuildFromProject(ProjectData project, MeshTablesData mesh, double g = double.NaN)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
+        if (double.IsNaN(g)) g = TclMech.ReadGravity(project);
         RemovedDruckerPrager.ThrowIfPresent(project);
         SoilMaterialMix.ThrowIfMultipleNonlinear(project);
         var prepared = ContactMesh.PrepareStatic(project, mesh);

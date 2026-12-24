@@ -80,29 +80,38 @@ public static class StagedSeepageCoupling
             UsedDefaultK = full.UsedDefaultK
         };
         (input.ConvTest, input.ConvTol, input.ConvIter) = TclConvergence.Read(project);
-        foreach (var (n, pt) in full.Points)
-            input.Points[n] = pt;
         foreach (var (rid, k) in full.RegionK)
             input.RegionK[rid] = k;
 
+        var activeNodes = new HashSet<int>();
         foreach (var cell in full.Cells)
         {
             if (!activeElements.Contains(cell.Tag)) continue;
             input.Cells.Add(cell);
+            foreach (var n in cell.Conn) activeNodes.Add(n);
         }
         if (input.Cells.Count == 0) return null;
+
+        // 仅保留本阶段激活单元引用的节点，避免 ParseHead 校验已开挖的孤立节点
+        foreach (var n in activeNodes)
+        {
+            if (full.Points.TryGetValue(n, out var pt))
+                input.Points[n] = pt;
+        }
 
         // 阶段水位自由边界（覆盖全网区域水位）
         foreach (var (n, h) in BuildFreeBoundaryHeads(input, waterReg ?? new Dictionary<long, RegionWater>()))
             input.Heads[n] = h;
 
-        // 显式渗流 BC：并入激活节点上的全网水头
-        var activeNodes = new HashSet<int>();
-        foreach (var (_, conn, _) in input.Cells)
-            foreach (var n in conn) activeNodes.Add(n);
+        // 显式渗流 BC：单独在全网节点上解析（避免已开挖边误报缺边段），仅将显式 BC 覆盖到本阶段激活节点，
+        // 不把初始阶段的自由边水头写回覆盖当前阶段的 waterReg。
         if (project.SeepageBcs.Count > 0)
         {
-            foreach (var (n, h) in full.Heads)
+            var explicitOnly = new TclSeepageSteadyWriter.Input();
+            foreach (var (n, pt) in full.Points)
+                explicitOnly.Points[n] = pt;
+            TclSeepageSteadyWriter.ApplyExplicitBcs(explicitOnly, project, mesh, project.SeepageBcs);
+            foreach (var (n, h) in explicitOnly.Heads)
             {
                 if (activeNodes.Contains(n))
                     input.Heads[n] = h;
@@ -368,7 +377,18 @@ public static class StagedSeepageCoupling
         var wet = false;
         if (seepHeads is { Count: > 0 })
         {
-            if (InterpHead(seepHeads, points, activeCells, xc, yc) is double hv && hv > yc)
+            double? hv = null;
+            if (conn.All(seepHeads.ContainsKey))
+            {
+                double sumH = 0.0;
+                foreach (var c in conn) sumH += seepHeads[c];
+                hv = sumH * inv;
+            }
+            else
+            {
+                hv = InterpHead(seepHeads, points, activeCells, xc, yc);
+            }
+            if (hv is double hVal && hVal > yc)
                 wet = true;
         }
         else if (HeadOf(waterReg, rid, xc) is double wt && yc < wt)
@@ -386,20 +406,49 @@ public static class StagedSeepageCoupling
         IReadOnlyList<(int Tag, IReadOnlyList<int> Conn, long RegionId)> cells,
         double x, double y)
     {
-        foreach (var (_, conn, _) in cells)
+        static bool TryTri(
+            IReadOnlyDictionary<int, double> heads,
+            IReadOnlyDictionary<int, (double X, double Y)> pts,
+            int n0, int n1, int n2, double x, double y, out double val)
         {
-            if (conn.Count < 3) continue;
-            if (conn.Any(c => !seepHeads.ContainsKey(c))) continue;
-            var (x1, y1) = points[conn[0]];
-            var (x2, y2) = points[conn[1]];
-            var (x3, y3) = points[conn[2]];
+            val = 0;
+            var (x1, y1) = pts[n0];
+            var (x2, y2) = pts[n1];
+            var (x3, y3) = pts[n2];
             var den = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3);
-            if (Math.Abs(den) < 1e-18) continue;
+            if (Math.Abs(den) < 1e-18) return false;
             var l1 = ((y2 - y3) * (x - x3) + (x3 - x2) * (y - y3)) / den;
             var l2 = ((y3 - y1) * (x - x3) + (x1 - x3) * (y - y3)) / den;
             var l3 = 1 - l1 - l2;
-            if (l1 < -1e-8 || l2 < -1e-8 || l3 < -1e-8) continue;
-            return l1 * seepHeads[conn[0]] + l2 * seepHeads[conn[1]] + l3 * seepHeads[conn[2]];
+            if (l1 < -1e-8 || l2 < -1e-8 || l3 < -1e-8) return false;
+            val = l1 * heads[n0] + l2 * heads[n1] + l3 * heads[n2];
+            return true;
+        }
+
+        foreach (var (_, conn, _) in cells)
+        {
+            if (conn.Count < 3) continue;
+            if (conn.Any(c => !seepHeads.ContainsKey(c) || !points.ContainsKey(c))) continue;
+            if (conn.Count >= 4)
+            {
+                // 四边形两个子三角形都检查，避免忽略第 4 节点 conn[3]；若点落在对角线上取两三角形均值或任一命中
+                var hit1 = TryTri(seepHeads, points, conn[0], conn[1], conn[2], x, y, out var v1);
+                var hit2 = TryTri(seepHeads, points, conn[0], conn[2], conn[3], x, y, out var v2);
+                if (hit1 && hit2)
+                {
+                    // 质心/对角线附近：四节点双线性平均更对称（尤其是矩形质心）
+                    var hit3 = TryTri(seepHeads, points, conn[1], conn[2], conn[3], x, y, out var v3);
+                    var hit4 = TryTri(seepHeads, points, conn[0], conn[1], conn[3], x, y, out var v4);
+                    if (hit3 && hit4) return 0.25 * (v1 + v2 + v3 + v4);
+                    return 0.5 * (v1 + v2);
+                }
+                if (hit1) return v1;
+                if (hit2) return v2;
+            }
+            else if (TryTri(seepHeads, points, conn[0], conn[1], conn[2], x, y, out var v))
+            {
+                return v;
+            }
         }
 
         double? best = null;

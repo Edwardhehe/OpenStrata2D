@@ -192,11 +192,12 @@ public sealed class TclStagedWriter
         ProjectData project,
         MeshTablesData mesh,
         string? meshGroupsJson = null,
-        double g = 9.81,
+        double g = double.NaN,
         IReadOnlyDictionary<int, IReadOnlyDictionary<int, double>>? stageSeepHeads = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
+        if (double.IsNaN(g)) g = TclMech.ReadGravity(project);
         RemovedDruckerPrager.ThrowIfPresent(project);
         SoilMaterialMix.ThrowIfMultipleNonlinear(project);
         TclMesh.RequireNonEmpty(mesh, "写施工阶段 Tcl。");
@@ -446,7 +447,7 @@ public sealed class TclStagedWriter
         var patternTags = new List<int>();
         var structMatTag = 1_000_000;
         var bc = new TclStageBoundary.Runtime();
-        var anyReset = input.Stages.Any(s => s.ResetDisp);
+        var hasReset = false;
 
         void EnsureNodes(int etag, StageSpec spec)
         {
@@ -501,10 +502,13 @@ public sealed class TclStagedWriter
             foreach (var bm in sub.Beams) { One(bm.I); One(bm.J); }
         }
 
-        void EmitElement(int etag, StageSpec stageSpec)
+        void EmitElement(int etag, StageSpec stageSpec, int stageIndex)
         {
             var (_, conn, rid) = cellMap[etag];
-            var mid = k0Mat.TryGetValue(etag, out var k0tag) ? k0tag : (int)input.RegionMaterialId[rid];
+            // 阶段 0 用带 K0 初应力的材料；后续阶段回填重新激活使用无初应力基础材料，避免旧初应力复现。
+            var mid = stageIndex == 0 && k0Mat.TryGetValue(etag, out var k0tag)
+                ? k0tag
+                : (int)input.RegionMaterialId[rid];
             var m = input.Materials[input.RegionMaterialId[rid]];
             EnsureNodes(etag, stageSpec);
             var quad = (m.IsDp || m.IsHs) ? TclMesh.QuadKind.Quad : TclMesh.QuadKind.SspQuad;
@@ -602,7 +606,7 @@ public sealed class TclStagedWriter
             foreach (var etag in TclElementLife.Activate(born, etag =>
                      {
                          if (!cellMap.ContainsKey(etag)) return false;
-                         EmitElement(etag, spec);
+                         EmitElement(etag, spec, si);
                          return true;
                      }))
             {
@@ -622,25 +626,26 @@ public sealed class TclStagedWriter
                     sb, born, etag => cellMap.TryGetValue(etag, out var c) ? c.Conn : null, known);
             }
 
-            // 结构：钝化 remove；激活时 Emit 过滤子集
+            // 结构：钝化 remove（含孤立非接触孪生/p-y/GEN 清理）；激活时 Emit 过滤子集
             var structOn = spec.ActiveStructs;
             var goneS = prevStruct.Except(structOn).OrderBy(x => x).ToList();
             var bornS = structOn.Except(prevStruct).OrderBy(x => x).ToList();
+            var dropSb = new StringBuilder();
+            var droppedStructNodes = false;
             if (input.Structs is { HasMembers: true } plan)
             {
-                foreach (var mid in goneS)
+                TclStructElems.EmitDeactivate(sb, dropSb, plan, goneS, structOn, n =>
                 {
-                    var rec = plan.Members.FirstOrDefault(m => m.Id == mid);
-                    if (rec == null) continue;
-                    foreach (var tag in rec.ElementTags)
-                        sb.AppendLine($"if {{[lsearch -exact [getEleTags] {tag}] >= 0}} {{ remove element {tag} }}");
-                }
+                    nodesCreated.Remove(n);
+                    droppedAll.Add(n);
+                    droppedStructNodes = true;
+                });
                 if (bornS.Count > 0)
                 {
                     var sub = FilterPlan(plan, bornS.ToHashSet());
                     if (sub.HasMembers)
                     {
-                        TclStageRamp.ApplyStagePreload(sub, spec.Preload);
+                        TclStageRamp.ApplyStagePreload(sub, spec.Preload, input.Thickness);
                         // 上一阶段开挖删掉的土节点（构件端点）必须先补建，再写 truss/构件。
                         EnsureStructEndNodes(sub, spec);
                         foreach (var rec in sub.Members)
@@ -656,14 +661,26 @@ public sealed class TclStagedWriter
             }
 
             // 梁单元已经 remove element。这里再删悬空中介点和孪生，Engage 才能在再次出生时重建并 setNodeDisp。
+            // 若旧 loadPattern 仍引用被删孪生节点（如集中力矩），须先拆旧 pattern 再 remove node。
             contactLife?.DropUnusedNodes(
-                sb,
+                dropSb,
                 ContactLife.ActiveMemberNodes(input.Structs, spec.ActiveStructs),
                 n =>
                 {
                     nodesCreated.Remove(n);
                     droppedAll.Add(n);
+                    droppedStructNodes = true;
                 });
+            if (droppedStructNodes)
+            {
+                if (si > 0 && patternTags.Count > 0)
+                {
+                    foreach (var ptag in patternTags)
+                        sb.AppendLine($"catch {{remove loadPattern {ptag}}}");
+                    patternTags.Clear();
+                }
+                sb.Append(dropSb);
+            }
             contactLife?.Engage(sb, aliveNodes, spec.ActiveStructs, tieInitial, spec.Fix);
 
             // 钝化时已在 TclElementLife.Deactivate 里重写 pattern 并删孤立节点，这里不再重复。
@@ -674,7 +691,10 @@ public sealed class TclStagedWriter
                 EnsureLooseNode(n, spec);
             bc.Sync(sb, spec.Fix, spec.Springs, input.Points, nodesCreated);
             if (spec.ResetDisp)
+            {
+                hasReset = true;
                 TclStageBoundary.EmitResetBaseline(sb, subtractGeo: gravityBaseline && si > 0);
+            }
 
             // 荷载：阶段 0 全量；之后按增量重建 pattern。
             var nsteps = Math.Max(spec.NSteps, 1);
@@ -824,7 +844,7 @@ public sealed class TclStagedWriter
                     sb.AppendLine("  set _ux [nodeDisp $n 1]");
                     sb.AppendLine("  set _uy [nodeDisp $n 2]");
                 }
-                if (spec.ResetDisp)
+                if (hasReset)
                     TclStageBoundary.EmitResetSubtract(sb);
                 sb.AppendLine("  puts $fp \"$n $_ux $_uy\"");
                 sb.AppendLine("}");

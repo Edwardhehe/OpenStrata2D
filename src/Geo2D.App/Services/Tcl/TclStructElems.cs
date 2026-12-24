@@ -266,10 +266,18 @@ public static class TclStructElems
             return dx * dx + dy * dy;
         }
 
+        var thickness = TclMech.ReadThickness(project);
         foreach (var m in project.StructMembers)
         {
             var t = project.StructTemplates.First(x => x.Id == m.TemplateId);
-            var eq = StructService.Equivalent(project, t);
+            var rawEq = StructService.Equivalent(project, t);
+            var eq = rawEq with
+            {
+                A = rawEq.A * thickness,
+                I = rawEq.I * thickness,
+                K = rawEq.K * thickness,
+                Prestress = rawEq.Prestress * thickness
+            };
             if (StructInterface.Canonical(t.Interface) == StructInterface.Contact && eq.Element != "beam")
                 throw new InvalidOperationException(Loc.Get("Contact.Err.NotBeam"));
             var rec = new MemberRec { Id = m.Id, Name = m.Name, Element = eq.Element };
@@ -290,7 +298,7 @@ public static class TclStructElems
                     ContactGuard.ThrowIfNotBeam(t);
                 var isPy = iface == StructInterface.Spring;
                 var isContact = iface == StructInterface.Contact;
-                var kn = (t.K is double tk && tk > 0) ? tk : 1e7;
+                var kn = ((t.K is double tk && tk > 0) ? tk : 1e7) * thickness;
                 var xyChain = ResolveBeamXy(project, mesh, m, points, edgeById, geoPts, tol, lc);
                 if (xyChain.Count < 2)
                     throw new InvalidOperationException(isContact
@@ -484,6 +492,11 @@ public static class TclStructElems
                 else if (n >= StructNodeBase && n < GenNodeBase && needTwins.Contains(n - StructNodeBase))
                     sb.AppendLine($"fix {n} 0 0 1");
             }
+            foreach (var n in plan.Pins.OrderBy(x => x))
+            {
+                if (needGen.Contains(n) && !plan.RotFix.Contains(n))
+                    sb.AppendLine($"fix {n} 1 1 0");
+            }
             sb.AppendLine("geomTransf Linear 1");
             foreach (var (tag, i, j, A, E, Izz) in plan.Beams)
             {
@@ -589,6 +602,84 @@ public static class TclStructElems
         if (equalDof)
             sb.AppendLine($"  equalDOF {master} {slave} 1 2");
         sb.AppendLine("}");
+    }
+
+    /// <summary>
+    /// 施工阶段钝化结构构件：移除失效构件单元，并清理不再被任何激活构件引用的
+    /// 非接触孪生节点（bonded/p-y）、p-y zeroLength 与桥接节点及独立 GEN 节点，
+    /// 避免遗留无转动刚度（rz=0）的孤立 ndf=3 节点导致刚度阵奇异或后续再激活编号冲突。
+    /// 接触梁的孪生/桥接节点仍交由 <see cref="ContactLife.DropUnusedNodes"/> 统一管理。
+    /// </summary>
+    public static void EmitDeactivate(
+        StringBuilder elemSb,
+        StringBuilder nodeDropSb,
+        Plan plan,
+        IReadOnlyList<long> goneMemberIds,
+        IReadOnlySet<long> activeMemberIds,
+        Action<int>? onDropNode = null)
+    {
+        ArgumentNullException.ThrowIfNull(elemSb);
+        ArgumentNullException.ThrowIfNull(nodeDropSb);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(goneMemberIds);
+        ArgumentNullException.ThrowIfNull(activeMemberIds);
+        if (goneMemberIds.Count == 0) return;
+
+        var stillUsed = new HashSet<int>();
+        foreach (var rec in plan.Members)
+        {
+            if (!activeMemberIds.Contains(rec.Id)) continue;
+            foreach (var n in rec.Nodes)
+                stillUsed.Add(n);
+        }
+
+        var candidateNodes = new HashSet<int>();
+        foreach (var mid in goneMemberIds)
+        {
+            var rec = plan.Members.FirstOrDefault(m => m.Id == mid);
+            if (rec == null) continue;
+            foreach (var tag in rec.ElementTags)
+                elemSb.AppendLine($"if {{[lsearch -exact [getEleTags] {tag}] >= 0}} {{ remove element {tag} }}");
+            foreach (var n in rec.Nodes)
+            {
+                if (!stillUsed.Contains(n))
+                    candidateNodes.Add(n);
+            }
+        }
+
+        void DropNode(int tag, int ndf)
+        {
+            nodeDropSb.AppendLine($"catch {{remove mp {tag}}}");
+            for (var d = 1; d <= ndf; d++)
+                nodeDropSb.AppendLine($"catch {{remove sp {tag} {d}}}");
+            nodeDropSb.AppendLine($"if {{[lsearch -exact [getNodeTags] {tag}] >= 0}} {{ remove node {tag} }}");
+            onDropNode?.Invoke(tag);
+        }
+
+        foreach (var n in candidateNodes.OrderBy(x => x))
+        {
+            if (n >= StructNodeBase && n < GenNodeBase)
+            {
+                var soil = n - StructNodeBase;
+                if (plan.ContactSoils.Contains(soil)) continue;
+                if (plan.PyK.ContainsKey(soil))
+                {
+                    var et = StructEleBase - 1 - soil;
+                    var br = PyBridgeNodeBase + soil;
+                    elemSb.AppendLine($"if {{[lsearch -exact [getEleTags] {et}] >= 0}} {{ remove element {et} }}");
+                    DropNode(n, 3);
+                    DropNode(br, 2);
+                }
+                else
+                {
+                    DropNode(n, 3);
+                }
+            }
+            else if (n >= GenNodeBase && plan.Gen.TryGetValue(n, out var g))
+            {
+                DropNode(n, Math.Max(2, g.Ndf));
+            }
+        }
     }
 
     private static (double A, double E, string Kind) TrussSection(

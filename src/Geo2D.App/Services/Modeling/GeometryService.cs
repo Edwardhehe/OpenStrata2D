@@ -52,9 +52,25 @@ public sealed class GeometryService
         return edges;
     }
 
+    /// <summary>生成不与 <paramref name="existing"/> 冲突的名称（忽略大小写）；无冲突时原样返回。</summary>
+    public static string UniqueName(string desired, IEnumerable<string?> existing)
+    {
+        var baseName = string.IsNullOrWhiteSpace(desired) ? "item" : desired.Trim();
+        var used = new HashSet<string>(
+            existing.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()),
+            StringComparer.OrdinalIgnoreCase);
+        if (!used.Contains(baseName)) return baseName;
+        for (int k = 2; ; k++)
+        {
+            var cand = $"{baseName}_{k}";
+            if (!used.Contains(cand)) return cand;
+        }
+    }
+
     public RegionModel AddLoopRegion(ProjectData p, string name, long? materialId, List<long> outer)
     {
-        var r = new RegionModel { Id = NextId(p.Regions.Select(q => q.Id)), Name = name, MaterialId = materialId, GeomType = "loops" };
+        var uniq = UniqueName(name, p.Regions.Select(q => q.Name));
+        var r = new RegionModel { Id = NextId(p.Regions.Select(q => q.Id)), Name = uniq, MaterialId = materialId, GeomType = "loops" };
         p.Regions.Add(r);
         SetLoop(p, r.Id, "outer", 0, outer);
         return r;

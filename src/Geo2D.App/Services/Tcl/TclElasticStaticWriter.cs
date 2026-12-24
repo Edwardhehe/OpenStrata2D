@@ -54,10 +54,11 @@ public sealed class TclElasticStaticWriter
     /// 从工程 + 网格三表组装 Input。mesh_nodes/elements 为空则抛出明确错误。
     /// 最小集：弹性材料、包围盒 Boundaries、gravity 自重均分到单元节点；不做阶段/HS/渗流。
     /// </summary>
-    public static Input BuildFromProject(ProjectData project, MeshTablesData mesh, double g = 9.81)
+    public static Input BuildFromProject(ProjectData project, MeshTablesData mesh, double g = double.NaN)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
+        if (double.IsNaN(g)) g = TclMech.ReadGravity(project);
         RemovedDruckerPrager.ThrowIfPresent(project);
 
         var prepared = ContactMesh.PrepareStatic(project, mesh);

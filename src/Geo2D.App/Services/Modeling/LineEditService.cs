@@ -283,7 +283,9 @@ public sealed class LineEditService
             for (int k = 1; k < ids.Count; k++)
             {
                 var n = Clone(l);
-                n.Id = GeometryService.NextId(p.Loads.Select(x => x.Id)); n.Target = $"E{ids[k]}"; n.Name = $"{l.Name}#{k + 1}";
+                n.Id = GeometryService.NextId(p.Loads.Select(x => x.Id));
+                n.Target = $"E{ids[k]}";
+                n.Name = GeometryService.UniqueName($"{l.Name}#{k + 1}", p.Loads.Select(x => x.Name));
                 if (q1 != null) { n.Q1 = Q(s[k]); n.Q2 = Q(s[k + 1]); }
                 p.Loads.Add(n);
             }
@@ -381,11 +383,12 @@ public sealed class LineEditService
             p.EmbeddedLines.RemoveAll(e => e.RegionId == rid);
             p.Loads.RemoveAll(l =>
             {
+                if (l.RegionId == rid) return true;
                 var (k, id) = ProjectDbService.ParseTarget(l.Target);
                 return k == "region" && id == rid;
             });
             foreach (var s in p.Stages)
-                s.Items.RemoveAll(i => i.Kind == "region" && i.TargetId == rid);
+                s.Items.RemoveAll(i => i.TargetId == rid && (i.Kind is "region" or "water" or "change_mat" or "mat"));
             p.Regions.RemoveAll(r => r.Id == rid);
             n++;
         }

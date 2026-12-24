@@ -91,7 +91,8 @@ public static class SeepageCsharpSolve
         if (!File.Exists(headPath))
             throw new FileNotFoundException("缺少水头结果文件: " + headPath, headPath);
 
-        var hmap = ParseHead(headPath, input.Points.Keys);
+        var activeNodes = input.Cells.SelectMany(c => c.Conn).Distinct();
+        var hmap = ParseHead(headPath, activeNodes);
         if (hmap.Count == 0)
             throw new InvalidOperationException("水头结果为空: " + headPath);
 

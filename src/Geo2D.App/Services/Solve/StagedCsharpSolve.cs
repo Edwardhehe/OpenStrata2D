@@ -207,7 +207,8 @@ public static class StagedCsharpSolve
             if (!run.Ok)
                 throw new InvalidOperationException(
                     $"阶段 {i} 渗流求解失败（exit={run.ExitCode}）{LogTag}。");
-            var heads = SeepageCsharpSolve.ParseHead(Path.Combine(resultsDir, headName), seepIn.Points.Keys);
+            var activeHeadNodes = seepIn.Cells.SelectMany(c => c.Conn).Distinct();
+            var heads = SeepageCsharpSolve.ParseHead(Path.Combine(resultsDir, headName), activeHeadNodes);
             result[i] = heads;
             log($"[seepage] stage {i} heads={heads.Count} {LogTag}");
         }
@@ -235,7 +236,7 @@ public static class StagedCsharpSolve
     /// hsTrials=true 时用 TclHsStaticWriter + HardeningSoil.dll。
     /// BuildFromProject、Write 与 <see cref="OperationCanceledException"/> 原样上抛。
     /// </summary>
-    public static Task<List<StagedSrmCoupling.Result>> RunStageEndSrmAsync(
+    public static async Task<List<StagedSrmCoupling.Result>> RunStageEndSrmAsync(
         ProjectData project,
         MeshTablesData mesh,
         IReadOnlyList<StagedSrmCoupling.StageSlice> stages,
@@ -291,6 +292,7 @@ public static class StagedCsharpSolve
                 ct.ThrowIfCancellationRequested();
                 var trialProj = StagedSrmCoupling.CloneForTrial(
                     project, srf, activeStructs, spec.ActiveLoads, spec.ActiveConstraints);
+                StagedSrmCoupling.MaterializeBoxBoundaries(trialProj, mesh, subMesh);
                 var tclPath = Path.Combine(trialDir,
                     "trial_" + srf.ToString("0.######", CultureInfo.InvariantCulture).Replace(".", "p") + ".tcl");
                 const string dispName = "srm_disp.out";
@@ -343,12 +345,14 @@ public static class StagedCsharpSolve
                 return true;
             }
 
-            var res = StagedSrmCoupling.Search(cfg, Trial, si, spec.Name, spec.ActiveElements.Count);
+            var res = await Task.Run(
+                () => StagedSrmCoupling.Search(cfg, Trial, si, spec.Name, spec.ActiveElements.Count),
+                ct).ConfigureAwait(false);
             results.Add(res);
             log($"[srm-coupled] {res.Message} {LogTag}");
         }
 
-        return Task.FromResult(results);
+        return results;
     }
 
     /// <summary>
@@ -606,7 +610,8 @@ public static class StagedCsharpSolve
             var ok = true;
             for (var i = 1; i < parts.Length; i++)
             {
-                if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out vals[i - 1]))
+                if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out vals[i - 1])
+                    || !double.IsFinite(vals[i - 1]))
                 {
                     ok = false;
                     break;
@@ -661,7 +666,12 @@ public static class StagedCsharpSolve
                 ["bond"] = bond,
             });
         }
-        foreach (var tag in rec.ElementTags) Add(tag, false);
+        var bondSet = rec.BondElementTags.ToHashSet();
+        foreach (var tag in rec.ElementTags)
+        {
+            if (!bondSet.Contains(tag))
+                Add(tag, false);
+        }
         foreach (var tag in rec.BondElementTags) Add(tag, true);
         return pe;
     }

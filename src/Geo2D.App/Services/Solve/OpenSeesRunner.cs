@@ -168,6 +168,8 @@ public sealed class OpenSeesRunner
             onLine?.Invoke($"[tcl-mech] mingw={d}");
 
         var sb = new StringBuilder();
+        var outDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var errDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
         void Append(string? line)
         {
@@ -178,8 +180,16 @@ public sealed class OpenSeesRunner
                 onLine?.Invoke(line);
             }
         }
-        proc.OutputDataReceived += (_, e) => Append(e.Data);
-        proc.ErrorDataReceived += (_, e) => Append(e.Data);
+        proc.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data == null) outDone.TrySetResult();
+            else Append(e.Data);
+        };
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data == null) errDone.TrySetResult();
+            else Append(e.Data);
+        };
         ct.ThrowIfCancellationRequested();
         proc.Start();
         proc.BeginOutputReadLine();
@@ -201,8 +211,19 @@ public sealed class OpenSeesRunner
             throw;
         }
         ct.ThrowIfCancellationRequested();
+        try
+        {
+            await Task.WhenAll(outDone.Task, errDone.Task)
+                .WaitAsync(TimeSpan.FromSeconds(5), ct)
+                .ConfigureAwait(false);
+        }
+        catch (TimeoutException) { }
 
-        var output = sb.ToString();
+        string output;
+        lock (sb)
+        {
+            output = sb.ToString();
+        }
         var result = new RunResult { ExitCode = proc.ExitCode, Output = output, ExePath = exe, TclPath = tclPath };
         var missing = markers.Where(m => !result.HasMarker(m)).ToList();
         if (missing.Count > 0)

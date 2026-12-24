@@ -317,6 +317,56 @@ public static class StagedSrmCoupling
         return p;
     }
 
+    /// <summary>
+    /// 按完整原始网格（<paramref name="fullMesh"/>）的包围盒把 <see cref="ProjectData.Boundaries"/>
+    /// 展开为 <paramref name="subMesh"/> 上存活节点的显式节点约束，并清空 <see cref="ProjectData.Boundaries"/>。
+    /// 避免开挖导致子网格包围盒收缩后，静态写出器把新暴露的开挖临空面误判为外边界并施加固定约束。
+    /// </summary>
+    public static void MaterializeBoxBoundaries(
+        ProjectData trialProj,
+        MeshTablesData fullMesh,
+        MeshTablesData subMesh)
+    {
+        ArgumentNullException.ThrowIfNull(trialProj);
+        ArgumentNullException.ThrowIfNull(fullMesh);
+        ArgumentNullException.ThrowIfNull(subMesh);
+        if (trialProj.Boundaries.Count == 0 || fullMesh.Nodes.Count == 0) return;
+
+        var fullPts = fullMesh.Nodes.ToDictionary(n => n.Id, n => (n.X, n.Y));
+        var boxFix = new Dictionary<int, (int FixUx, int FixUy)>();
+        TclConstraints.ApplyBoxFixes(boxFix, fullPts, trialProj.Boundaries);
+
+        var subNodeIds = subMesh.Nodes.Select(n => n.Id).ToHashSet();
+        var fixXy = new List<int>();
+        var fixUx = new List<int>();
+        var fixUy = new List<int>();
+        foreach (var (nid, (fx, fy)) in boxFix.OrderBy(kv => kv.Key))
+        {
+            if (!subNodeIds.Contains(nid)) continue;
+            if (fx != 0 && fy != 0) fixXy.Add(nid);
+            else if (fx != 0) fixUx.Add(nid);
+            else if (fy != 0) fixUy.Add(nid);
+        }
+
+        var nextId = trialProj.Constraints.Count > 0 ? trialProj.Constraints.Max(c => c.Id) + 1 : 1;
+        void AddFix(List<int> nodes, string type, string name)
+        {
+            if (nodes.Count == 0) return;
+            trialProj.Constraints.Add(new ConstraintModel
+            {
+                Id = nextId++,
+                Name = name,
+                Type = type,
+                Target = string.Join(",", nodes.Select(n => string.Create(CultureInfo.InvariantCulture, $"N{n}"))),
+            });
+        }
+
+        AddFix(fixXy, "fixed", "__srm_box_fix_xy");
+        AddFix(fixUx, "fix_ux", "__srm_box_fix_ux");
+        AddFix(fixUy, "fix_uy", "__srm_box_fix_uy");
+        trialProj.Boundaries.Clear();
+    }
+
     /// <summary>仅自重常驻，附加体力与施工阶段激活集保持一致。</summary>
     private static bool IsGravityLoad(LoadModel ld) =>
         string.Equals(ld.Type, "gravity", StringComparison.OrdinalIgnoreCase);

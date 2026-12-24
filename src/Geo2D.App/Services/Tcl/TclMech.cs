@@ -25,6 +25,19 @@ public static class TclMech
     }
 
     /// <summary>
+    /// 重力加速度（m/s²）。读 meta 键 g（忽略大小写）；缺省、非有限或非正时取 9.81。
+    /// </summary>
+    public static double ReadGravity(ProjectData? project, double fallback = 9.81)
+    {
+        var raw = project?.Meta.FirstOrDefault(m =>
+            string.Equals(m.Key, "g", StringComparison.OrdinalIgnoreCase))?.Value;
+        if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var g)
+            && double.IsFinite(g) && g > 0)
+            return g;
+        return fallback;
+    }
+
+    /// <summary>
     /// 包围盒 <c>Boundaries</c> + 约束表 → fix / 弹簧 / 强制位移。
     /// <paramref name="thickness"/> 只给 line_spring 使用；旧边 spring 在 Apply 内固定乘 1。
     /// </summary>

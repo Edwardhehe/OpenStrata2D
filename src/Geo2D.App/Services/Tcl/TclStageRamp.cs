@@ -36,12 +36,16 @@ public static class TclStageRamp
         return live;
     }
 
-    /// <summary>激活当步的预加力覆盖模板预应力（N/m，拉为正）。只改这份 plan 副本里的非锚固段桁架（锚杆锚固段不施加初始张拉应力）。</summary>
-    public static void ApplyStagePreload(TclStructElems.Plan plan, IReadOnlyDictionary<long, double> preload)
+    /// <summary>激活当步的预加力覆盖模板预应力（N/m，拉为正；按平面应变厚度缩放）。只改这份 plan 副本里的非锚固段桁架（锚杆锚固段不施加初始张拉应力）。</summary>
+    public static void ApplyStagePreload(
+        TclStructElems.Plan plan,
+        IReadOnlyDictionary<long, double> preload,
+        double thickness = 1.0)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(preload);
         if (preload.Count == 0 || plan.Trusses.Count == 0) return;
+        var th = thickness > 0 && double.IsFinite(thickness) ? thickness : 1.0;
         var owner = new Dictionary<int, long>();
         foreach (var m in plan.Members)
         {
@@ -57,7 +61,7 @@ public static class TclStageRamp
         {
             var tr = plan.Trusses[i];
             if (!owner.TryGetValue(tr.Tag, out var mid)) continue;
-            plan.Trusses[i] = (tr.Tag, tr.I, tr.J, tr.A, tr.E, tr.MatKind, preload[mid]);
+            plan.Trusses[i] = (tr.Tag, tr.I, tr.J, tr.A, tr.E, tr.MatKind, preload[mid] * th);
         }
     }
 

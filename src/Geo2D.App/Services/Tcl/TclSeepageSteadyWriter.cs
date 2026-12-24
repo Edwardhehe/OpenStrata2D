@@ -124,13 +124,17 @@ public sealed class TclSeepageSteadyWriter
         ArgumentNullException.ThrowIfNull(input);
         if (input.Points.Count == 0 || input.Cells.Count == 0)
             throw new InvalidOperationException("Input 无节点或单元。");
-        if (input.Heads.Count < 2)
-            throw new InvalidOperationException(
-                "稳态渗流 Dirichlet 水头节点少于 2（请设置渗流边界或区域水位）。");
-
         var nodeIds = input.Cells.SelectMany(c => c.Conn).Distinct().OrderBy(x => x).ToList();
         if (nodeIds.Count < 3)
             throw new InvalidOperationException("激活网格节点少于 3，无法组装渗流弹簧网。");
+        var nodeIdSet = nodeIds.ToHashSet();
+        var activeHeads = input.Heads
+            .Where(kv => nodeIdSet.Contains(kv.Key) && input.Points.ContainsKey(kv.Key))
+            .OrderBy(kv => kv.Key)
+            .ToList();
+        if (activeHeads.Count < 2)
+            throw new InvalidOperationException(
+                "稳态渗流 Dirichlet 水头节点少于 2（请设置渗流边界或区域水位）。");
 
         var pairKs = AssemblePairSprings(input);
         headOutName ??= HeadOutName;
@@ -163,9 +167,8 @@ public sealed class TclSeepageSteadyWriter
 
         sb.AppendLine("timeSeries Constant 1");
         sb.AppendLine("pattern Plain 1 1 {");
-        foreach (var (n, h) in input.Heads.OrderBy(kv => kv.Key))
+        foreach (var (n, h) in activeHeads)
         {
-            if (!input.Points.ContainsKey(n)) continue;
             sb.AppendLine(string.Create(inv, $"  sp {n} 1 {h:G8}"));
         }
         sb.AppendLine("}");

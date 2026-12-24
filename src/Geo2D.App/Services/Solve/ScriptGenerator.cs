@@ -286,16 +286,13 @@ public sealed class ScriptGenerator
         ArgumentNullException.ThrowIfNull(p);
         var root = MeshParamsJson(p);
         var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        var template = LoadMeshTemplate();
-        if (!template.Contains("__MESH_PARAMS__", StringComparison.Ordinal))
-            throw new InvalidOperationException("mesh_only_template.py missing __MESH_PARAMS__ marker");
-        var script = template.Replace("__MESH_PARAMS__", json);
+        var script = LoadMeshTemplate();
 
         var dir = Path.Combine(p.ProjectPath, "scripts");
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, MeshScriptName);
-        File.WriteAllText(path, script, new System.Text.UTF8Encoding(false));
         File.WriteAllText(Path.Combine(dir, MeshParamsFileName), json, new System.Text.UTF8Encoding(false));
+        File.WriteAllText(path, script, new System.Text.UTF8Encoding(false));
         return path;
     }
 

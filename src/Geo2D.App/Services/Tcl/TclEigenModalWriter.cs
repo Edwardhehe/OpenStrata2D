@@ -110,7 +110,7 @@ public sealed class TclEigenModalWriter
             {
                 foreach (var n in plan.Pins)
                 {
-                    if (!input.Points.ContainsKey(n) && !plan.Gen.ContainsKey(n)) continue;
+                    if (!input.Points.ContainsKey(n) || plan.Gen.ContainsKey(n)) continue;
                     input.Fix[n] = (1, 1);
                 }
             }
@@ -219,7 +219,7 @@ public sealed class TclEigenModalWriter
         sb.AppendLine($"set fe [open \"{eigenOutName}\" w]");
         sb.AppendLine("set i 1");
         sb.AppendLine("foreach lam $lambda {");
-        sb.AppendLine("  set omega [expr {sqrt($lam)}]");
+        sb.AppendLine("  set omega [expr {sqrt(max($lam, 0.0))}]");
         sb.AppendLine("  set freq [expr {$omega / (2.0 * acos(-1.0))}]");
         sb.AppendLine("  set period [expr {($freq > 0.0) ? (1.0 / $freq) : 0.0}]");
         sb.AppendLine("  puts $fe \"$i $lam $omega $freq $period\"");

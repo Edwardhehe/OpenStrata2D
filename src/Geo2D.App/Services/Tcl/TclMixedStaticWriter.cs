@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Geo2D.App.Models;
@@ -92,10 +92,11 @@ public sealed class TclMixedStaticWriter
         return anyHs && anyElastic && !anyOtherNonlinear;
     }
 
-    public static Input BuildFromProject(ProjectData project, MeshTablesData mesh, double g = DefaultG)
+    public static Input BuildFromProject(ProjectData project, MeshTablesData mesh, double g = double.NaN)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
+        if (double.IsNaN(g)) g = TclMech.ReadGravity(project, DefaultG);
         RemovedDruckerPrager.ThrowIfPresent(project);
         SoilMaterialMix.ThrowIfMultipleNonlinear(project);
         var prepared = ContactMesh.PrepareStatic(project, mesh);

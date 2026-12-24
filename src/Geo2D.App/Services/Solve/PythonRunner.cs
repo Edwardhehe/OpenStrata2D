@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 
@@ -7,15 +7,25 @@ namespace Geo2D.App.Services;
 /// <summary>调用便携 Python（Geo2D\.venv）运行脚本。</summary>
 public sealed class PythonRunner
 {
-    public static string? FindPython(string projectDir)
+    public static string? FindPython(string? projectDir = null)
     {
+        _ = projectDir; // 安全边界：不信任工程目录及其父链，禁止执行外部工程携带的 .venv\Scripts\python.exe
         var env = Environment.GetEnvironmentVariable("GEO2D_PYTHON");
         if (!string.IsNullOrWhiteSpace(env) && File.Exists(env))
             return env;
 
-        foreach (var start in new[] { projectDir, AppContext.BaseDirectory })
+        var roots = new List<string>();
+        var envRoot = Environment.GetEnvironmentVariable("GEO2D_ROOT");
+        if (!string.IsNullOrWhiteSpace(envRoot))
+            roots.Add(envRoot);
+        if (!string.IsNullOrWhiteSpace(AppContext.BaseDirectory))
+            roots.Add(AppContext.BaseDirectory);
+
+        foreach (var start in roots)
         {
-            var dir = new DirectoryInfo(start);
+            DirectoryInfo? dir;
+            try { dir = new DirectoryInfo(start); }
+            catch { continue; }
             for (int i = 0; i < 10 && dir != null; i++, dir = dir.Parent)
             {
                 var cand = Path.Combine(dir.FullName, ".venv", "Scripts", "python.exe");
@@ -45,9 +55,19 @@ public sealed class PythonRunner
         psi.Environment["PYTHONIOENCODING"] = "utf-8";
         psi.Environment["PYTHONUTF8"] = "1";
 
+        var outDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var errDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
-        proc.OutputDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
-        proc.ErrorDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
+        proc.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data == null) outDone.TrySetResult();
+            else onLine(e.Data);
+        };
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data == null) errDone.TrySetResult();
+            else onLine(e.Data);
+        };
         proc.Start();
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
@@ -74,6 +94,13 @@ public sealed class PythonRunner
             catch { /* 忽略收尾超时 */ }
             throw;
         }
+        try
+        {
+            await Task.WhenAll(outDone.Task, errDone.Task)
+                .WaitAsync(TimeSpan.FromSeconds(5), ct)
+                .ConfigureAwait(false);
+        }
+        catch (TimeoutException) { }
 
         return proc.ExitCode;
     }

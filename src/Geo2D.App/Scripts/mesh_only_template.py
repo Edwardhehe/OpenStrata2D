@@ -16,10 +16,9 @@ import math
 import sys
 from pathlib import Path
 
-# ======================= 剖分参数（由 GUI 生成，非全工程 JSON） =======================
-MESH_PARAMS = json.loads(r'''
-__MESH_PARAMS__
-''')
+# ======================= 剖分参数（由 GUI 写入同目录 mesh_params.json） =======================
+PARAMS_FILE = Path(__file__).resolve().with_name("mesh_params.json")
+MESH_PARAMS = json.loads(PARAMS_FILE.read_text(encoding="utf-8"))
 # 兼容 build_mesh 内对 PARAMS 的引用（键仅为剖分所需）
 PARAMS = MESH_PARAMS
 # ================================================================================
@@ -225,7 +224,11 @@ def build_mesh():
             gmsh.model.mesh.field.setNumber(fc, "VOut", 1e22)
             fields.append(fc)
             bnd = gmsh.model.getBoundary([(2, t) for t in ss], combined=False, oriented=False, recursive=True)
-            gmsh.model.mesh.setSize([b for b in bnd if b[0] == 0], lc_r)
+            for b in bnd:
+                if b[0] == 0:
+                    nv = min(lc_r, _pt_size.get(b[1], 1e22))
+                    gmsh.model.mesh.setSize([b], nv)
+                    _pt_size[b[1]] = nv
             continue
         name = rf["name"]
         if name in bbox_side:
@@ -265,10 +268,9 @@ def build_mesh():
             v = face_lc.get(owner[t], lc_global)
             for b in gmsh.model.getBoundary([(2, t)], combined=False, oriented=False, recursive=True):
                 if b[0] == 0:
-                    gmsh.model.mesh.setSize([b], min(v, _pt_size.get(b[1], 1e22)))
-                    _pt_size[b[1]] = min(v, _pt_size.get(b[1], 1e22))
-        if len(fields) > len(face_lc) * 0 + len(surfaces):
-            pass
+                    nv = min(v, _pt_size.get(b[1], 1e22))
+                    gmsh.model.mesh.setSize([b], nv)
+                    _pt_size[b[1]] = nv
         fm = gmsh.model.mesh.field.add("Min")
         gmsh.model.mesh.field.setNumbers(fm, "FieldsList", fields)
         gmsh.model.mesh.field.setAsBackgroundMesh(fm)
@@ -288,10 +290,19 @@ def build_mesh():
             continue
         cl = {t: gmsh.model.occ.getMass(1, t) for t in edge_curves[eid]}
         L = sum(cl.values())
+        if L <= 0:
+            continue
         a = pts_by_id[e["start"]]
         for t, lt in cl.items():
-            n = max(1, round(int(cnt) * lt / L)) if cnt else max(1, math.ceil(lt / float(size) - 1e-9))
+            if cnt and int(cnt) > 0:
+                n = max(1, round(int(cnt) * lt / L))
+            elif size and float(size) > 0:
+                n = max(1, math.ceil(lt / float(size) - 1e-9))
+            else:
+                continue
             coef = float(bias or 1.0)
+            if coef <= 0:
+                coef = 1.0
             x0, y0, _ = curve_samples[t][0]
             x1, y1, _ = curve_samples[t][-1]
             # 曲线方向与几何边相反时公比取倒数，保证“沿几何边起点→终点”的语义

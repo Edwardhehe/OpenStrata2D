@@ -294,11 +294,14 @@ public sealed class FaceService
             var host = p.Regions.First(r => r.Id == hostId);
             var hostLoads = p.Loads.Where(l =>
             {
+                if (l.RegionId == hostId) return true;
                 var (k, id) = ProjectDbService.ParseTarget(l.Target);
                 return k == "region" && id == hostId;
             }).ToList();
             var hostEmbed = p.EmbeddedLines.Where(e => e.RegionId == hostId).ToList();
-            var stageHits = p.Stages.SelectMany(s => s.Items.Where(i => i.Kind == "region" && i.TargetId == hostId).Select(i => (s, i))).ToList();
+            var stageHits = p.Stages.SelectMany(s => s.Items
+                .Where(i => i.TargetId == hostId && (i.Kind is "region" or "water" or "change_mat" or "mat"))
+                .Select(i => (s, i))).ToList();
 
             // 删除宿主
             p.Loops.RemoveAll(l => l.RegionId == hostId);
@@ -317,16 +320,19 @@ public sealed class FaceService
                 foreach (var h in f.Holes) _geo.AddHole(p, r.Id, h.Select(d => d.Signed).ToList());
                 created.Add(r); newIds.Add(r.Id); newFaces++;
             }
-            // 区域目标荷载 → 每个新面一份
+            // 区域目标荷载 → 每个新面一份（先移除旧宿主荷载再生成唯一名，且同步更新 RegionId 避免外键冲突）
+            p.Loads.RemoveAll(l => hostLoads.Contains(l));
             foreach (var src in hostLoads)
                 foreach (var r in created)
                 {
                     var n = System.Text.Json.JsonSerializer.Deserialize<LoadModel>(System.Text.Json.JsonSerializer.Serialize(src))!;
                     n.Id = GeometryService.NextId(p.Loads.Select(x => x.Id));
-                    n.Target = $"R{r.Id}"; n.Name = created.Count == 1 ? src.Name : $"{src.Name}@{r.Name}";
+                    n.RegionId = r.Id;
+                    n.Target = $"R{r.Id}";
+                    var desiredLoadName = created.Count == 1 ? src.Name : $"{src.Name}@{r.Name}";
+                    n.Name = GeometryService.UniqueName(desiredLoadName, p.Loads.Select(x => x.Name));
                     p.Loads.Add(n);
                 }
-            p.Loads.RemoveAll(l => hostLoads.Contains(l));
             // 嵌入线：按中点落入的新面重挂
             foreach (var em in hostEmbed)
             {
@@ -342,10 +348,10 @@ public sealed class FaceService
                     Id = GeometryService.NextId(p.EmbeddedLines.Select(x => x.Id)), EdgeId = em.EdgeId, RegionId = rid.Value, Kind = em.Kind, PropsJson = em.PropsJson
                 });
             }
-            // 阶段 region 项：扩展为各新面
+            // 阶段区域相关项（region/water/change_mat/mat）：扩展为各新面
             foreach (var (s, it) in stageHits)
                 foreach (var r in created)
-                    s.Items.Add(new StageItemModel { StageId = s.Id, Kind = "region", TargetId = r.Id, TargetName = r.Name, Action = it.Action, Value = it.Value, Data = it.Data });
+                    s.Items.Add(new StageItemModel { StageId = s.Id, Kind = it.Kind, TargetId = r.Id, TargetName = r.Name, Action = it.Action, Value = it.Value, Data = it.Data });
             splitRegs++;
         }
 

@@ -164,11 +164,12 @@ public sealed class TclHsStagedWriter
         ProjectData project,
         MeshTablesData mesh,
         string? meshGroupsJson = null,
-        double g = DefaultG,
+        double g = double.NaN,
         IReadOnlyDictionary<int, IReadOnlyDictionary<int, double>>? stageSeepHeads = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(mesh);
+        if (double.IsNaN(g)) g = TclMech.ReadGravity(project, DefaultG);
         RemovedDruckerPrager.ThrowIfPresent(project);
         TclMesh.RequireNonEmpty(mesh, "写 HS staged Tcl。");
         var solveStages = StageSetService.ActiveStages(project).ToList();
@@ -469,6 +470,7 @@ public sealed class TclHsStagedWriter
         var contactStages = input.Stages.Select((s, i) =>
             (i == 0 && contactInitial0, s.ActiveStructs)).ToList();
         var contactUmf = input.Contact?.NeedsUmfPack(contactStages) == true;
+        var hasReset = false;
 
         for (var si = 0; si < input.Stages.Count; si++)
         {
@@ -592,25 +594,26 @@ public sealed class TclHsStagedWriter
             var structChanged = false;
 
             // simple bonded structs（对齐 TclStagedWriter）
+            var dropSb = new StringBuilder();
+            var droppedContact = new List<int>();
             if (input.Structs is { HasMembers: true } plan)
             {
                 var structOn = spec.ActiveStructs;
                 var goneS = prevStruct.Except(structOn).OrderBy(x => x).ToList();
                 var bornS = structOn.Except(prevStruct).OrderBy(x => x).ToList();
                 structChanged = goneS.Count != 0 || bornS.Count != 0;
-                foreach (var mid in goneS)
+                TclStructElems.EmitDeactivate(sb, dropSb, plan, goneS, structOn, n =>
                 {
-                    var rec = plan.Members.FirstOrDefault(m => m.Id == mid);
-                    if (rec == null) continue;
-                    foreach (var tag in rec.ElementTags)
-                        L($"if {{[lsearch -exact [getEleTags] {tag}] >= 0}} {{ remove element {tag} }}");
-                }
+                    nodesCreated.Remove(n);
+                    droppedAll.Add(n);
+                    droppedContact.Add(n);
+                });
                 if (bornS.Count > 0)
                 {
                     var sub = FilterPlan(plan, bornS.ToHashSet());
                     if (sub.HasMembers)
                     {
-                        TclStageRamp.ApplyStagePreload(sub, spec.Preload);
+                        TclStageRamp.ApplyStagePreload(sub, spec.Preload, input.Thickness);
                         // 上一阶段开挖删掉的土节点（构件端点）必须先补建，再写 truss/构件。
                         EnsureStructEndNodes(sub, spec);
                         foreach (var rec in sub.Members)
@@ -628,8 +631,6 @@ public sealed class TclHsStagedWriter
 
             // 梁单元已经 remove element。这里再删悬空中介点和孪生，Engage 才能在再次出生时重建并 setNodeDisp。
             // 若旧 loadPattern 仍引用被删孪生节点（如集中力矩），须先拆旧 pattern 再 remove node。
-            var dropSb = new StringBuilder();
-            var droppedContact = new List<int>();
             contactLife?.DropUnusedNodes(
                 dropSb,
                 ContactLife.ActiveMemberNodes(input.Structs, spec.ActiveStructs),
@@ -661,7 +662,10 @@ public sealed class TclHsStagedWriter
             var supportsChanged = bc.Sync(sb, spec.Fix, spec.Springs, input.Points, nodesCreated);
             var gravityRef = input.Geostatic?.Effective == TclGeostatic.Kind.Gravity;
             if (spec.ResetDisp)
+            {
+                hasReset = true;
                 TclStageBoundary.EmitResetBaseline(sb, subtractGeo: gravityRef && si > 0);
+            }
 
             if (si == 0)
             {
@@ -858,7 +862,7 @@ public sealed class TclHsStagedWriter
                     L("  set _ux [nodeDisp $n 1]");
                     L("  set _uy [nodeDisp $n 2]");
                 }
-                if (spec.ResetDisp)
+                if (hasReset)
                     TclStageBoundary.EmitResetSubtract(sb);
                 L("  puts $fp \"$n $_ux $_uy\"");
                 L("}");
